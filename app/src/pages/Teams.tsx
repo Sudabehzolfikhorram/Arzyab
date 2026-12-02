@@ -34,17 +34,17 @@ export function TeamsPage() {
           canEdit && (
             <Button variant="primary" onClick={() => setEditing(null)}>
               <Icon icon={Add} size={18} />
-              تیم تازه
+              تیم جدید
             </Button>
           )
         }
       />
       <div className="mb-5 max-w-sm">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی نام یا کد تیم" aria-label="جست‌وجوی تیم" start={<Icon icon={SearchNormal1} size={18} />} />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام یا کد تیم" aria-label="جستجوی تیم" start={<Icon icon={SearchNormal1} size={18} />} />
       </div>
       {teams.length === 0 ? (
         <Card>
-          <EmptyState icon={<Icon icon={People} size={26} variant="Bulk" />} title="تیمی پیدا نشد" description="عبارت جست‌وجو را کوتاه‌تر کنید." />
+          <EmptyState icon={<Icon icon={People} size={26} variant="Bulk" />} title="تیمی پیدا نشد" description="عبارت جستجو را کوتاه‌تر کنید." />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -133,7 +133,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
       open
       onOpenChange={(v) => !v && onClose()}
       size="lg"
-      title={team ? `ویرایش ${team.name}` : "تیم تازه"}
+      title={team ? `ویرایش ${team.name}` : "تیم جدید"}
       description="سرپرست تیم بعد از ذخیره به «تیم من» و ارزیابی همکارانش دسترسی پیدا می‌کند."
       icon={<Icon icon={People} size={20} variant="Bulk" />}
       footer={
@@ -369,7 +369,7 @@ export function TeamDetailPage() {
                       {job?.title} · {levelFa(p.level)}
                       <span className="text-muted-foreground"> · {COLLAB[p.collab]}</span>
                     </span>
-                    <Tooltip content={p.open ? "این موقعیت متقاضی تازه می‌پذیرد." : "این موقعیت بسته شده است."}>
+                    <Tooltip content={p.open ? "این موقعیت متقاضی جدید می‌پذیرد." : "این موقعیت بسته شده است."}>
                       <span>
                         <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
                       </span>

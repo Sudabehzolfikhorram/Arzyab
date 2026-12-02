@@ -53,7 +53,7 @@ export function CandidatesPage() {
             <Button asChild variant="primary">
               <Link to="/candidates/new">
                 <Icon icon={Add} size={18} />
-                متقاضی تازه
+                متقاضی جدید
               </Link>
             </Button>
           )
@@ -61,7 +61,7 @@ export function CandidatesPage() {
       />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <div className="w-full sm:w-72">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی نام، کد ملی یا تلفن" aria-label="جست‌وجوی متقاضی" start={<Icon icon={SearchNormal1} size={18} />} />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام، کد ملی یا تلفن" aria-label="جستجوی متقاضی" start={<Icon icon={SearchNormal1} size={18} />} />
         </div>
         <div className="w-60">
           <Select aria-label="موقعیت شغلی" value={pos} onValueChange={setPos} options={[{ value: "all", label: "همه موقعیت‌ها" }, ...data.positions.map((p) => ({ value: p.id, label: positionLabel(p.id) }))]} />
@@ -99,7 +99,7 @@ export function CandidatesPage() {
             icon={<Icon icon={UserSearch} size={26} variant="Bulk" />}
             title={all.length ? "متقاضی‌ای با این فیلترها پیدا نشد" : "هنوز متقاضی‌ای ثبت نشده است"}
             description={all.length ? "فیلترها را تغییر دهید." : "اولین متقاضی را ثبت کنید تا مسیر مصاحبه‌اش ساخته شود."}
-            action={!all.length && can(me, "candidateCreate") ? <Button asChild variant="primary"><Link to="/candidates/new">متقاضی تازه</Link></Button> : undefined}
+            action={!all.length && can(me, "candidateCreate") ? <Button asChild variant="primary"><Link to="/candidates/new">متقاضی جدید</Link></Button> : undefined}
           />
         ) : (
           <div className="overflow-x-auto">

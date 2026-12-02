@@ -43,7 +43,6 @@ export function CandidateDetailPage() {
   const prog = stageProgress(c);
   const rejected = rejectedStages(c);
   const isCeo = can(me, "finalDecision");
-  const allDone = c.stages.every((s) => s.cancelled || isStageSubmitted(s));
 
   return (
     <div>
@@ -99,9 +98,9 @@ export function CandidateDetailPage() {
       />
 
       {/* summary strip */}
-      <div className="mb-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Card className="flex items-center gap-4 p-4">
-          <ScoreRing value={score ?? null} size={64} stroke={7} color={score == null ? "var(--muted-foreground)" : score >= TECH_THRESHOLDS.approve ? "var(--success)" : score >= TECH_THRESHOLDS.training ? "var(--warning)" : "var(--destructive)"} label={<span className="text-[15px] font-bold">{score == null ? "—" : faNum(score)}</span>} />
+      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Card className="col-span-2 flex items-center gap-4 p-4 sm:col-span-1">
+          <ScoreRing value={score ?? null} size={64} stroke={7} color={score == null ? "var(--muted-foreground)" : score >= TECH_THRESHOLDS.approve ? "var(--success)" : score >= TECH_THRESHOLDS.training ? "var(--warning)" : "var(--destructive)"} />
           <div>
             <p className="text-[12.5px] text-muted-foreground">امتیاز فنی</p>
             <p className="text-[14px] font-medium">{score == null ? "هنوز ثبت نشده" : score >= TECH_THRESHOLDS.approve ? "در حد تأیید" : score >= TECH_THRESHOLDS.training ? "نیاز به آموزش" : "کمتر از حد قبول"}</p>
@@ -132,7 +131,7 @@ export function CandidateDetailPage() {
         </Card>
       </div>
 
-      {(isCeo && (allDone || c.decision !== "pending")) && <DecisionCard c={c} />}
+      {isCeo && <DecisionCard c={c} />}
       {!isCeo && c.decision !== "pending" && (
         <Card className="mb-5 flex flex-wrap items-center gap-3 p-4">
           <Icon icon={Judge} size={22} variant="Bulk" className={c.decision === "accepted" ? "text-success" : "text-destructive-text"} />
@@ -276,9 +275,10 @@ function DecisionCard({ c }: { c: Candidate }) {
   const rejected = rejectedStages(c);
   const rejectedNames = c.stages.filter((s) => !s.cancelled && s.submissions.some((x) => x.verdict === "reject")).map((s) => STAGE_SHORT[s.type]);
   const decided = c.decision !== "pending";
+  const left = c.stages.filter((s) => !s.cancelled && !isStageSubmitted(s)).length;
 
   return (
-    <Card id="decision" className="mb-5 scroll-mt-24 overflow-hidden border-brand/40 shadow-md">
+    <Card id="decision" className={cn("mb-5 scroll-mt-24 overflow-hidden", left && !decided ? "" : "border-brand/40 shadow-md")}>
       <div className="bg-gradient-to-l from-brand-soft/70 to-transparent px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -288,7 +288,7 @@ function DecisionCard({ c }: { c: Candidate }) {
             <div>
               <h2 className="text-[16px] font-bold">تصمیم نهایی</h2>
               <p className="text-[13px] text-muted-foreground">
-                {decided ? `ثبت‌شده در ${faDate(c.decisionAt!)}` : "همه مراحل ثبت شده است. حالا نوبت تصمیم شماست."}
+                {decided ? `ثبت‌شده در ${faDate(c.decisionAt!)}` : left ? `هنوز ${faNum(left)} مرحله ثبت‌نشده دارید. تصمیم را هر زمان می‌توانید ثبت کنید.` : "همه مراحل ثبت شده است. حالا نوبت تصمیم شماست."}
               </p>
             </div>
           </div>
@@ -314,7 +314,7 @@ function DecisionCard({ c }: { c: Candidate }) {
                   </p>
                 </div>
               )}
-              <Field label="دلیل تصمیم" htmlFor="decision-reason" hint="اختیاری. برای سوابق داخلی ثبت می‌شود و به متقاضی نشان داده نمی‌شود.">
+              <Field label="دلیل تصمیم (اختیاری)" htmlFor="decision-reason" hint="برای سوابق داخلی ثبت می‌شود و به متقاضی نشان داده نمی‌شود.">
                 <Textarea id="decision-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={400} />
               </Field>
               <div className="flex flex-wrap gap-2">
@@ -351,7 +351,7 @@ function DecisionCard({ c }: { c: Candidate }) {
         confirmLabel={confirm === "accepted" ? "بله، پذیرفته شود" : "بله، رد شود"}
         onConfirm={() => {
           actions.finalDecision(c.id, confirm!, reason.trim());
-          toast.success(confirm === "accepted" ? `${candidateName(c)} پذیرفته شد و به تیم اضافه شد.` : `تصمیم «رد» برای ${candidateName(c)} ثبت شد.`);
+          toast.success(confirm === "accepted" ? `همکار جدید ساخته شد. ارزیابی استقرار او ${faDate(Date.now() + 90 * DAY)} است.` : `تصمیم «رد» برای ${candidateName(c)} ثبت شد.`);
           setConfirm(null);
           setChanging(false);
         }}

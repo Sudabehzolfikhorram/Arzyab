@@ -71,7 +71,7 @@ export function Segmented<T extends string>({
       role="radiogroup"
       aria-label={ariaLabel}
       aria-invalid={invalid || undefined}
-      className={cn("inline-flex w-full gap-1 rounded-xl border border-border bg-muted p-1 aria-[invalid=true]:border-destructive", className)}
+      className={cn("inline-flex w-full max-w-full gap-1 overflow-x-auto rounded-xl border border-border bg-muted p-1 [scrollbar-width:none] aria-[invalid=true]:border-destructive", className)}
     >
       {options.map((o) => {
         const active = o.value === value;
@@ -83,7 +83,7 @@ export function Segmented<T extends string>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "relative flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-lg px-3 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
+              "relative flex min-w-fit flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
               size === "sm" ? "h-8 text-[13px]" : size === "lg" ? "min-h-11 py-2 text-[14px]" : "h-9 text-[13.5px]",
               active && toneCls(o.tone),
             )}
@@ -97,7 +97,7 @@ export function Segmented<T extends string>({
             )}
             <span className="relative z-10 flex min-w-0 items-center gap-1.5">
               {o.icon}
-              <span className="truncate">{o.label}</span>
+              <span>{o.label}</span>
             </span>
           </button>
         );
@@ -401,13 +401,13 @@ export function ScoreRing({ value, size = 140, stroke = 12, color = "var(--brand
           strokeWidth={stroke}
           strokeLinecap="round"
           strokeDasharray={circ}
-          initial={false}
+          initial={{ strokeDashoffset: circ }}
           animate={{ strokeDashoffset: circ * (1 - pct), stroke: color }}
           transition={{ type: "spring", stiffness: 90, damping: 18 }}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-        <span className="text-[30px] font-bold leading-none">{value == null ? "—" : faNum(value)}</span>
+        <span className="font-bold leading-none" style={{ fontSize: Math.round(size * 0.22) }}>{value == null ? "—" : faNum(value)}</span>
         {label && <span className="mt-1 text-[12px] text-muted-foreground">{label}</span>}
         {sub}
       </div>

@@ -255,7 +255,6 @@ export function ProbationFormPage() {
               size={148}
               stroke={12}
               color={!suggestion ? "var(--brand)" : suggestion === "continue" ? "var(--success)" : suggestion === "extend" ? "var(--warning)" : "var(--destructive)"}
-              label={<span className="text-[34px] font-bold leading-none">{filled ? faNum(total) : "—"}</span>}
               sub={<span className="text-[12px] text-muted-foreground">از ۱۰۰</span>}
             />
             <p className="mt-3 text-[13px] text-muted-foreground">

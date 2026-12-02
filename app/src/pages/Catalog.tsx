@@ -238,7 +238,7 @@ function JobTitleDialog({ job, onClose }: { job: JobTitle | null; onClose: () =>
         <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
           <span>
             <span className="block text-[14px] font-medium">عنوان فعال است</span>
-            <span className="block text-[12.5px] text-muted-foreground">عنوان غیرفعال در موقعیت تازه قابل انتخاب نیست.</span>
+            <span className="block text-[12.5px] text-muted-foreground">عنوان غیرفعال در موقعیت جدید قابل انتخاب نیست.</span>
           </span>
           <Switch checked={j.active} onCheckedChange={(v) => set({ active: v })} aria-label="عنوان فعال است" />
         </label>

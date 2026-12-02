@@ -33,13 +33,13 @@ export function FormsPage() {
     <div>
       <PageHeader
         title="فرم‌های ارزیابی فنی"
-        description="معیارهای مصاحبه فنی هر موقعیت. وقتی فرمی در مصاحبه استفاده شده باشد، ویرایش آن نسخه تازه می‌سازد."
+        description="معیارهای مصاحبه فنی هر موقعیت. وقتی فرمی در مصاحبه استفاده شده باشد، ویرایش آن نسخه جدید می‌سازد."
         actions={
           canEdit && (
             <Button asChild variant="primary">
               <Link to="/forms/new">
                 <Icon icon={Add} size={18} />
-                فرم تازه
+                ساخت فرم ارزیابی
               </Link>
             </Button>
           )
@@ -96,8 +96,10 @@ export function FormBuilderPage() {
   const navigate = useNavigate();
   const usage = useFormUsage();
   const existing = id ? data.forms.find((f) => f.id === id) : undefined;
-  const canEdit = can(me, "formsEdit");
-  const [f, setF] = useState<AssessmentForm>(() => (existing ? structuredClone(existing) : { id: newId("f"), title: "", description: "", version: 1, teamId: undefined, criteria: [], updatedAt: Date.now() }));
+  const orgWide = me.roles.includes("ceo") || me.roles.includes("hr");
+  // spec 14.6: technical leads edit only their own team's forms
+  const canEdit = can(me, "formsEdit") && (orgWide || !existing || (!!existing.teamId && me.teamIds.includes(existing.teamId)));
+  const [f, setF] = useState<AssessmentForm>(() => (existing ? structuredClone(existing) : { id: newId("f"), title: "", description: "", version: 1, teamId: orgWide ? undefined : me.teamIds[0], criteria: [], updatedAt: Date.now() }));
   const [err, setErr] = useState<{ title?: string; criteria?: string }>({});
   const [confirmVersion, setConfirmVersion] = useState(false);
   const [preview, setPreview] = useState<Level | "all">("all");
@@ -137,7 +139,7 @@ export function FormBuilderPage() {
             <Icon icon={ArrowRight} size={18} />
           </Button>
         }
-        title={existing ? (canEdit ? "ویرایش فرم" : existing.title) : "فرم تازه"}
+        title={existing ? (canEdit ? "ویرایش فرم" : existing.title) : "فرم ارزیابی جدید"}
         description={existing ? `نسخه ${faNum(existing.version)} · به‌روزرسانی ${faDate(existing.updatedAt)}` : "معیارها را در چهار بخش بچینید. هر معیار وزن ۱ تا ۵ دارد."}
         actions={
           existing && canEdit && (
@@ -159,7 +161,7 @@ export function FormBuilderPage() {
       {!canEdit && (
         <div className="mb-5 flex items-center gap-2 rounded-xl bg-muted/70 px-4 py-3 text-[13px] text-muted-foreground">
           <Icon icon={Eye} size={18} />
-          شما این فرم را فقط می‌بینید. ویرایش با منابع انسانی، سرپرست‌های فنی و مدیرعامل است.
+          شما این فرم را فقط می‌بینید. ویرایش با مدیرعامل، منابع انسانی و سرپرست فنی همان تیم است.
         </div>
       )}
       {existing && u.used && canEdit && (
@@ -176,7 +178,7 @@ export function FormBuilderPage() {
               <Input id="form-title" disabled={!canEdit} value={f.title} aria-invalid={!!err.title} onChange={(e) => { setF((x) => ({ ...x, title: e.target.value })); setErr((x) => ({ ...x, title: undefined })); }} placeholder="مثلاً ارزیابی بک‌اند" />
             </Field>
             <Field label="تیم" htmlFor="form-team" hint="اختیاری. فرم بدون تیم برای همه قابل انتخاب است.">
-              <Select id="form-team" disabled={!canEdit} value={f.teamId ?? "none"} onValueChange={(v) => setF((x) => ({ ...x, teamId: v === "none" ? undefined : v }))} options={[{ value: "none", label: "همه تیم‌ها" }, ...data.teams.filter((t) => t.active).map((t) => ({ value: t.id, label: t.name }))]} />
+              <Select id="form-team" disabled={!canEdit} value={f.teamId ?? "none"} onValueChange={(v) => setF((x) => ({ ...x, teamId: v === "none" ? undefined : v }))} options={[...(orgWide ? [{ value: "none", label: "همه تیم‌ها" }] : []), ...data.teams.filter((t) => t.active && (orgWide || me.teamIds.includes(t.id))).map((t) => ({ value: t.id, label: t.name }))]} />
             </Field>
             <Field label="توضیح" htmlFor="form-desc" className="sm:col-span-2">
               <Textarea id="form-desc" disabled={!canEdit} rows={2} value={f.description} onChange={(e) => setF((x) => ({ ...x, description: e.target.value }))} />
@@ -277,7 +279,7 @@ export function FormBuilderPage() {
                   else save();
                 }}
               >
-                {existing ? (u.used ? "ذخیره نسخه تازه" : "ذخیره تغییرات") : "ساخت فرم"}
+                {existing ? (u.used ? "ذخیره نسخه جدید" : "ذخیره تغییرات") : "ساخت فرم ارزیابی"}
               </Button>
             )}
           </Card>
@@ -301,8 +303,8 @@ export function FormBuilderPage() {
         tone="warning"
         icon={<Icon icon={Copy} size={20} variant="Bulk" />}
         title={`نسخه ${faNum((existing?.version ?? 1) + 1)} ساخته شود؟`}
-        description="مصاحبه‌های بعدی با نسخه تازه انجام می‌شوند و نتایج ثبت‌شده با نسخه قبلی باقی می‌مانند."
-        confirmLabel="ساخت نسخه تازه"
+        description="مصاحبه‌های بعدی با نسخه جدید انجام می‌شوند و نتایج ثبت‌شده با نسخه قبلی باقی می‌مانند."
+        confirmLabel="ساخت نسخه جدید"
         onConfirm={save}
       />
     </div>

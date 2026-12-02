@@ -151,7 +151,7 @@ export function NewCandidatePage() {
     };
     window.setTimeout(() => {
       actions.createCandidate(c);
-      toast.success(`${candidateName(c)} ثبت شد و ارزیاب مرحله اول خبردار شد.`);
+      toast.success(`متقاضی ثبت شد. ${faNum(c.stages.length)} مرحله مصاحبه ساخته شد.`);
       navigate(`/candidates/${id}`);
     }, 500);
   };
@@ -164,7 +164,7 @@ export function NewCandidatePage() {
             <Icon icon={ArrowRight} size={18} />
           </Button>
         }
-        title="متقاضی تازه"
+        title="متقاضی جدید"
         description="اول موقعیت را انتخاب کنید تا ارزیاب‌های پیش‌فرض مراحل از تیم همان موقعیت پیشنهاد شوند."
       />
       <div className="mx-auto max-w-3xl space-y-5">
@@ -397,7 +397,7 @@ export function NewCandidatePage() {
       <div className="sticky bottom-0 z-30 -mx-4 mt-6 -mb-6 border-t border-border bg-background/85 backdrop-blur-md sm:-mx-6 lg:-mx-8 lg:-mb-8">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <p className="min-w-0 truncate text-[13px] text-muted-foreground">
-            {f.firstName || f.lastName ? <b className="text-foreground">{`${f.firstName} ${f.lastName}`.trim()}</b> : "متقاضی تازه"}
+            {f.firstName || f.lastName ? <b className="text-foreground">{`${f.firstName} ${f.lastName}`.trim()}</b> : "متقاضی جدید"}
             {job && ` · ${job.title}`}
             {stages.length > 0 && ` · ${faNum(stages.length)} مرحله`}
           </p>

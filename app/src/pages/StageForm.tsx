@@ -229,7 +229,17 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
   const doSubmit = () => {
     actions.submitStage(c.id, stage.id, { data: form as Record<string, unknown>, summary: summary.trim(), verdict, score: score ?? undefined });
     if (stage.type === "ceo" && verdict === "reject" && alsoReject) actions.finalDecision(c.id, "rejected", summary.trim());
-    toast.success(`نتیجه ${STAGE_LABEL[stage.type]} ثبت شد.`);
+    const idx = c.stages.findIndex((x) => x.id === stage.id);
+    const othersPending = stage.submissions.some((x) => x.userId !== sub.userId && !x.submittedAt);
+    const next = c.stages.slice(idx + 1).find((x) => !x.cancelled);
+    const nextNames = next?.submissions.map((x) => data.employees.find((e) => e.id === x.userId)?.name).filter(Boolean).join(" و ");
+    toast.success(
+      othersPending
+        ? "نتیجه مصاحبه ثبت شد. مرحله بعد از ثبت ارزیاب‌های دیگر باز می‌شود."
+        : next && nextNames
+          ? `نتیجه مصاحبه ثبت شد. مرحله بعد برای ${nextNames} باز شد.`
+          : "نتیجه مصاحبه ثبت شد. همه مراحل کامل شد و تصمیم نهایی با مدیرعامل است.",
+    );
     navigate(`/candidates/${c.id}`);
   };
 
@@ -248,7 +258,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
       <Card className="p-5">
         {stage.type === "tech" ? (
           <div className="flex flex-col items-center text-center">
-            <ScoreRing value={score} size={148} stroke={12} color={scoreColor(score)} label={<span className="text-[34px] font-bold leading-none">{score == null ? "—" : faNum(score)}</span>} sub={<span className="text-[12px] text-muted-foreground">از ۱۰۰</span>} />
+            <ScoreRing value={score} size={148} stroke={12} color={scoreColor(score)} sub={<span className="text-[12px] text-muted-foreground">از ۱۰۰</span>} />
             <p className="mt-3 text-[13px] text-muted-foreground">
               {faNum(scoredCount)} از {faNum(criteria.length)} معیار
             </p>
@@ -367,7 +377,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
               </AnimatePresence>
             </span>
             <Button variant="primary" onClick={trySubmit}>
-              ثبت نهایی نتیجه
+              ثبت نتیجه
             </Button>
           </div>
         </div>

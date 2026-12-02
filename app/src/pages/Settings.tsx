@@ -117,7 +117,7 @@ function ChangePassword({ open, onOpenChange }: { open: boolean; onOpenChange: (
     setErr(e);
     if (e.pw || e.confirm) return;
     setPassword(pw);
-    toast.success("رمز عبور تازه ذخیره شد.");
+    toast.success("رمز عبور جدید ذخیره شد.");
     onOpenChange(false);
     setPw("");
     setConfirm("");
@@ -139,7 +139,7 @@ function ChangePassword({ open, onOpenChange }: { open: boolean; onOpenChange: (
       }
     >
       <div className="space-y-4">
-        <Field label="رمز عبور تازه" htmlFor="cp-pw" error={err.pw}>
+        <Field label="رمز عبور جدید" htmlFor="cp-pw" error={err.pw}>
           <Input id="cp-pw" type="password" dir="ltr" className="text-left" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </Field>
         <Field label="تکرار رمز عبور" htmlFor="cp-confirm" error={err.confirm}>
@@ -305,7 +305,7 @@ function AdminTab() {
             toast.success(`«${v}» اضافه شد.`);
           }}
         >
-          <Input value={hub} onChange={(e) => setHub(e.target.value)} placeholder="نام هاب تازه" aria-label="نام هاب تازه" />
+          <Input value={hub} onChange={(e) => setHub(e.target.value)} placeholder="نام هاب جدید" aria-label="نام هاب جدید" />
           <Button type="submit" variant="outline">
             <Icon icon={Add} size={16} />
             افزودن

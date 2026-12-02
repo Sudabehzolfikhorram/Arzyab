@@ -21,7 +21,7 @@ import {
   Refresh2,
 } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { Dialog as D } from "radix-ui";
@@ -296,7 +296,7 @@ function Notifications() {
           <Button variant="ghost" size="icon" aria-label={unread ? `اعلان‌ها، ${faNum(unread)} خوانده‌نشده` : "اعلان‌ها"} className="relative">
             <Icon icon={Notification} size={20} />
             {unread > 0 && (
-              <span className="absolute top-1.5 end-1.5 flex size-4 items-center justify-center rounded-full bg-secondary text-[10px] font-bold text-white ring-2 ring-background dark:bg-[#ff4000]">
+              <span className="absolute top-0.5 end-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10.5px] font-bold text-white ring-2 ring-background dark:bg-[#ff4000]">
                 {faNum(unread)}
               </span>
             )}
@@ -493,7 +493,9 @@ export function AppShell() {
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             className="mx-auto w-full max-w-[1280px]"
           >
-            <Outlet />
+            <Suspense fallback={<div className="space-y-4" aria-busy="true"><div className="skeleton h-9 w-56 rounded-lg" /><div className="skeleton h-40 rounded-2xl" /><div className="skeleton h-64 rounded-2xl" /></div>}>
+              <Outlet />
+            </Suspense>
           </motion.div>
         </main>
       </div>

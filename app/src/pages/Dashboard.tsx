@@ -97,7 +97,7 @@ function WeekStrip({ candidates }: { candidates: Candidate[] }) {
           </Link>
         }
       />
-      <div className="grid grid-cols-7 gap-px overflow-hidden border-t border-border bg-border">
+      <div className="overflow-x-auto border-t border-border"><div className="grid min-w-[640px] grid-cols-7 gap-px overflow-hidden bg-border">
         {days.map((d, i) => {
           const t = d.getTime();
           const ev = events.filter((e) => e.day === t);
@@ -122,7 +122,7 @@ function WeekStrip({ candidates }: { candidates: Candidate[] }) {
             </div>
           );
         })}
-      </div>
+      </div></div>
     </Card>
   );
 }
@@ -181,7 +181,7 @@ function Pipeline({ candidates }: { candidates: Candidate[] }) {
   return (
     <Card className="flex h-full flex-col">
       <CardHeader title="قیف جذب" description="متقاضیان ۹۰ روز اخیر، از ثبت تا پذیرش" icon={<Icon icon={UserSearch} size={18} />} />
-      <div dir="ltr" className="min-h-[300px] flex-1 px-4 pb-4">
+      <div dir="ltr" className="min-h-[300px] flex-1 pb-4 pl-4 pr-32">
         {recent.length ? (
           <FunnelChart
             data={stages}
@@ -427,7 +427,7 @@ export function DashboardPage() {
       </div>
 
       {isOrg && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <Kpi i={4} label="متقاضیان در جریان" value={faNum(inProgress)} data={[3, 4, 4, 6, 5, 7, 6, inProgress]} color="var(--brand)" delta={`${faNum(2)}+ این هفته`} deltaGood />
           <Kpi i={5} label="میانگین زمان جذب" value={faNum(avgDays)} unit="روز" data={[31, 29, 30, 26, 27, 24, 25, avgDays]} color="var(--chart-2)" delta={`${faNum(3)} روز کمتر`} deltaGood />
           <Kpi i={6} label="پذیرفته‌شده این ماه" value={faNum(acceptedMonth)} data={[1, 0, 2, 1, 1, 2, 1, acceptedMonth]} color="var(--chart-4)" />

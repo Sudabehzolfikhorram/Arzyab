@@ -44,7 +44,7 @@ export function EmployeesPage() {
       <PageHeader title="همکاران" description={`${faNum(all.length)} نفر در دسترس شما. پرونده هر نفر شامل سوابق ارزیابی اوست.`} />
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <div className="w-full sm:w-72">
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جست‌وجوی نام، ایمیل یا کد ملی" aria-label="جست‌وجوی همکار" start={<Icon icon={SearchNormal1} size={18} />} />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام، ایمیل یا کد ملی" aria-label="جستجوی همکار" start={<Icon icon={SearchNormal1} size={18} />} />
         </div>
         <div className="w-44">
           <Select aria-label="تیم" value={team} onValueChange={setTeam} options={[{ value: "all", label: "همه تیم‌ها" }, ...teams.map((t) => ({ value: t.id, label: t.name }))]} />
@@ -65,7 +65,7 @@ export function EmployeesPage() {
       </div>
       <Card className="overflow-hidden">
         {list.length === 0 ? (
-          <EmptyState icon={<Icon icon={Profile2User} size={26} variant="Bulk" />} title="همکاری با این فیلترها پیدا نشد" description="فیلترها را تغییر دهید یا جست‌وجو را کوتاه‌تر کنید." />
+          <EmptyState icon={<Icon icon={Profile2User} size={26} variant="Bulk" />} title="همکاری با این فیلترها پیدا نشد" description="فیلترها را تغییر دهید یا جستجو را کوتاه‌تر کنید." />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-[13.5px]">
@@ -120,7 +120,7 @@ export function EmployeesPage() {
 
 export function EmployeeProfilePage() {
   const { id } = useParams();
-  const { data } = useStore();
+  const { data, update } = useStore();
   const me = useMe();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -252,6 +252,27 @@ export function EmployeeProfilePage() {
                               {r.correctionPlan && <p className="text-[13px]"><b>برنامه اصلاحی: </b>{r.correctionPlan}</p>}
                               {r.endReason && <p className="text-[13px]"><b>دلیل پایان همکاری: </b>{r.endReason}</p>}
                               {r.needsTraining && <p className="text-[13px]"><b>نیاز آموزشی: </b>{r.trainingNote}</p>}
+                              {isCeo && r.id === e.reviews[e.reviews.length - 1]?.id && (
+                                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                                  <span className="text-[13px] text-muted-foreground">نتیجه نهایی (مدیرعامل می‌تواند پیشنهاد سرپرست را تغییر دهد):</span>
+                                  <Segmented
+                                    size="sm"
+                                    className="w-auto"
+                                    value={r.recommendation}
+                                    onChange={(v) => {
+                                      update((d) => {
+                                        const emp = d.employees.find((x) => x.id === e.id);
+                                        const rv = emp?.reviews.find((x) => x.id === r.id);
+                                        if (!emp || !rv) return;
+                                        rv.recommendation = v;
+                                        emp.status = v === "continue" ? "active" : v === "extend" ? "probation" : "ended";
+                                      });
+                                      toast.success(`نتیجه به «${REC_LABEL[v]}» تغییر کرد.`);
+                                    }}
+                                    options={(Object.keys(REC_LABEL) as (keyof typeof REC_LABEL)[]).map((k) => ({ value: k, label: REC_LABEL[k], tone: k === "continue" ? "success" : k === "extend" ? "warning" : "danger" }))}
+                                  />
+                                </div>
+                              )}
                             </div>
                           </motion.div>
                         )}

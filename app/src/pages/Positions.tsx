@@ -31,7 +31,7 @@ export function PositionsPage() {
           canEdit && (
             <Button variant="primary" onClick={() => setEditing(null)}>
               <Icon icon={Add} size={18} />
-              موقعیت تازه
+              ساخت موقعیت شغلی
             </Button>
           )
         }
@@ -50,7 +50,7 @@ export function PositionsPage() {
       />
       {list.length === 0 ? (
         <Card>
-          <EmptyState icon={<Icon icon={Briefcase} size={26} variant="Bulk" />} title={filter === "closed" ? "موقعیت بسته‌ای نیست" : "موقعیت بازی نیست"} description={canEdit ? "یک موقعیت تازه باز کنید تا بتوانید برایش متقاضی ثبت کنید." : undefined} />
+          <EmptyState icon={<Icon icon={Briefcase} size={26} variant="Bulk" />} title={filter === "closed" ? "موقعیت بسته‌ای نیست" : "موقعیت بازی نیست"} description={canEdit ? "یک موقعیت جدید باز کنید تا بتوانید برایش متقاضی ثبت کنید." : undefined} />
         </Card>
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
@@ -168,7 +168,7 @@ function PositionDialog({ position, onClose }: { position: Position | null; onCl
     setErr(e);
     if (Object.values(e).some(Boolean)) return;
     actions.savePosition(p);
-    toast.success(position ? "موقعیت ذخیره شد." : "موقعیت تازه باز شد.");
+    toast.success(position ? "موقعیت ذخیره شد." : "موقعیت شغلی جدید باز شد.");
     onClose();
   };
   return (
@@ -176,7 +176,7 @@ function PositionDialog({ position, onClose }: { position: Position | null; onCl
       open
       onOpenChange={(v) => !v && onClose()}
       size="lg"
-      title={position ? "ویرایش موقعیت" : "موقعیت تازه"}
+      title={position ? "ویرایش موقعیت" : "موقعیت شغلی جدید"}
       description="به ترتیب پر کنید: عنوان‌های شغلی بر اساس تیم انتخاب‌شده نمایش داده می‌شوند."
       icon={<Icon icon={Briefcase} size={20} variant="Bulk" />}
       footer={

@@ -52,7 +52,7 @@ export function InboxPage() {
         actions={
           <Button variant="outline" onClick={() => setReminderOpen(true)}>
             <Icon icon={Add} size={18} />
-            یادآوری تازه
+            یادآوری جدید
           </Button>
         }
       />
@@ -436,7 +436,7 @@ function ReminderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         onOpenChange(v);
         if (!v) reset();
       }}
-      title="یادآوری تازه"
+      title="یادآوری جدید"
       description="یادآوری شخصی است و در تقویم و اعلان‌های شما نمایش داده می‌شود."
       icon={<Icon icon={Notification} size={20} variant="Bulk" />}
       footer={

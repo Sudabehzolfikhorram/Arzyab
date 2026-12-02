@@ -56,12 +56,12 @@ export function SetPasswordPage() {
         className="w-full max-w-[440px] rounded-3xl border border-border bg-card p-8 shadow-2xl"
       >
         <Logo size={40} />
-        <h1 className="mt-5 text-[24px] font-bold">رمز عبور تازه بسازید</h1>
+        <h1 className="mt-5 text-[24px] font-bold">رمز عبور جدید بسازید</h1>
         <p className="mt-1 text-[14px] leading-7 text-muted-foreground">
           {me.name}، با رمز موقت وارد شده‌اید. برای ادامه یک رمز شخصی انتخاب کنید.
         </p>
         <form onSubmit={submit} noValidate className="mt-6 space-y-5">
-          <Field label="رمز عبور تازه" htmlFor="new-pw" error={error.pw}>
+          <Field label="رمز عبور جدید" htmlFor="new-pw" error={error.pw}>
             <Input
               id="new-pw"
               dir="ltr"

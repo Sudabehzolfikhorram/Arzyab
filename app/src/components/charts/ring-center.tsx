@@ -8,9 +8,8 @@ import {
   chartCenterValueClassName,
 } from "./chart-center-typography";
 import {
-  ChartStatFlow,
   type ChartStatFlowFormat,
-  defaultChartStatFlowFormat,
+
 } from "./chart-stat-flow";
 import { useRingHover, useRingStable } from "./ring-context";
 
@@ -50,7 +49,7 @@ export interface RingCenterProps {
  */
 export function RingCenter({
   defaultLabel = "Total",
-  formatOptions = defaultChartStatFlowFormat,
+
   children,
   className = "",
   valueClassName = chartCenterValueClassName,
@@ -101,15 +100,12 @@ export function RingCenter({
       )}
       style={{ width: centerSize, height: centerSize }}
     >
-      <ChartStatFlow
-        formatOptions={formatOptions}
-        label={displayLabel}
-        labelClassName={labelClassName}
-        prefix={prefix}
-        suffix={suffix}
-        value={displayValue}
-        valueClassName={valueClassName}
-      />
+      <span className={cn("font-bold tabular-nums leading-none", valueClassName)}>
+        {prefix}
+        {new Intl.NumberFormat("fa-IR", { maximumFractionDigits: 0 }).format(displayValue)}
+        {suffix}
+      </span>
+      <span className={cn("mt-1 text-muted-foreground", labelClassName)}>{displayLabel}</span>
     </div>
   );
 }
