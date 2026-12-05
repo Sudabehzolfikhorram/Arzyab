@@ -484,7 +484,7 @@ export function NewCandidatePage() {
                         <span className="block text-[12px] text-muted-foreground">{t.hint}</span>
                       </span>
                     </span>
-                    <span className="mt-3.5 flex items-start">
+                    <span className="mt-3.5 flex items-start overflow-hidden">
                       {t.stages.map((st, k) => (
                         <span key={k} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
                           {k > 0 && <span className="absolute top-[9px] right-1/2 left-[-50%] h-px bg-border-strong" aria-hidden="true" />}
