@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { TeamMark } from "@/components/team-visual";
 import { Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
-import { ConfirmDialog, Dialog, DialogClose, Tooltip } from "@/components/ui/overlays";
+import { ConfirmDialog, Dialog, DialogClose, Select, Tooltip } from "@/components/ui/overlays";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can } from "@/data/logic";
 import { levelFa } from "@/data/meta";
@@ -91,7 +91,7 @@ function TeamChooser({ value, onChange, invalid }: { value: string[]; onChange: 
               <span className="block font-medium">{t.name}</span>
               {!t.active && <span className="block text-[11.5px] text-muted-foreground">غیرفعال</span>}
             </span>
-            <span className={cn("flex size-5 items-center justify-center rounded-full border transition-colors", on ? "border-brand bg-brand text-white dark:text-[#0c0d10]" : "border-border-strong")}>
+            <span className={cn("flex size-5 items-center justify-center rounded-full border transition-colors", on ? "border-brand bg-primary text-primary-foreground" : "border-border-strong")}>
               {on && <Icon icon={TickCircle} size={14} variant="Bold" />}
             </span>
           </button>
@@ -165,24 +165,17 @@ export function JobTitlesPage() {
         <div className="w-full sm:w-72">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی عنوان یا کد" aria-label="جستجوی عنوان یا کد" start={<Icon icon={SearchNormal1} size={18} />} />
         </div>
-        <div className="-mx-1 flex min-w-0 flex-1 gap-1 overflow-x-auto px-1" role="tablist" aria-label="تیم">
-          {[{ id: "all", name: "همه تیم‌ها" }, ...data.teams].map((t) => (
-            <button
-              key={t.id}
-              role="tab"
-              aria-selected={team === t.id}
-              onClick={() => setTeam(t.id)}
-              className={cn(
-                "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
-                t.id !== "all" && "ps-1.5",
-                team === t.id ? "border-foreground/15 bg-card text-foreground shadow-xs" : "border-transparent text-muted-foreground hover:bg-card/70 hover:text-foreground",
-              )}
-            >
-              {t.id !== "all" && <TeamMark team={t} size={22} muted={team !== t.id} />}
-              {t.name}
-            </button>
-          ))}
-        </div>
+        <Select
+          aria-label="تیم"
+          className="w-full sm:w-56"
+          value={team}
+          onValueChange={setTeam}
+          options={[
+            { value: "all", label: "همه تیم‌ها", hint: faNum(data.jobTitles.length) },
+            ...data.teams.map((t) => ({ value: t.id, label: `تیم ${t.name}`, hint: faNum(data.jobTitles.filter((j) => j.teamIds.includes(t.id)).length) })),
+          ]}
+        />
+        <span className="hidden flex-1 sm:block" />
         <Segmented
           size="sm"
           className="w-auto"

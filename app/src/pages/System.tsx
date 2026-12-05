@@ -19,7 +19,7 @@ export function NoAccess() {
           <Button asChild variant="primary">
             <Link to="/inbox">
               <Icon icon={TaskSquare} size={18} />
-              بازگشت به کارتابل
+              بازگشت به کارهای من
             </Link>
           </Button>
           <Button

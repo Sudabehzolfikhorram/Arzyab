@@ -52,7 +52,7 @@ function useNav(): { group: string; items: NavItem[] }[] {
       group: "کار روزانه",
       items: [
         { to: "/", label: "داشبورد", icon: Category, area: "dashboard", end: true },
-        { to: "/inbox", label: "کارتابل", icon: TaskSquare, area: "inbox", badge: count },
+        { to: "/inbox", label: "کارهای من", icon: TaskSquare, area: "inbox", badge: count },
       ],
     },
     {
@@ -103,7 +103,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                       className={({ isActive }) =>
                         cn(
                           "group relative flex h-10 items-center gap-3 rounded-xl px-2.5 text-[14px] font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
-                          isActive && "text-sidebar-accent-foreground",
+                          isActive && "text-brand hover:bg-transparent hover:text-brand",
                           collapsed && "justify-center px-0",
                         )
                       }
@@ -113,7 +113,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                           {isActive && (
                             <motion.span
                               layoutId="nav-active"
-                              className="absolute inset-0 rounded-xl border border-border bg-card shadow-xs"
+                              className="absolute inset-0 rounded-xl bg-brand-soft"
                               transition={{ type: "spring", stiffness: 480, damping: 38 }}
                             />
                           )}
@@ -124,7 +124,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
                           {!!item.badge && (
                             <span
                               className={cn(
-                                "relative z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1.5 text-[11px] font-bold text-white dark:text-[#0a0a0a]",
+                                "relative z-10 flex h-5 min-w-5 items-center justify-center rounded-full bg-secondary px-1.5 text-[11px] font-bold text-secondary-foreground",
                                 collapsed && "absolute -top-0.5 end-0.5 h-4 min-w-4 px-1 text-[10px]",
                               )}
                               aria-label={`${faNum(item.badge)} کار در انتظار شما`}
@@ -444,9 +444,11 @@ export function AppShell() {
         initial={false}
         animate={{ width: collapsed ? 76 : 252 }}
         transition={{ type: "spring", stiffness: 380, damping: 36 }}
-        className="sticky top-0 hidden h-svh shrink-0 bg-sidebar lg:block"
+        className="sticky top-0 hidden h-svh shrink-0 p-2 lg:block"
       >
-        <SidebarContent collapsed={collapsed} />
+        <div className="h-full overflow-hidden rounded-2xl border border-border bg-sidebar shadow-xs">
+          <SidebarContent collapsed={collapsed} />
+        </div>
       </motion.aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen} title="ارزیاب" side="right" width="max-w-[290px]">
@@ -455,7 +457,7 @@ export function AppShell() {
         </div>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col bg-canvas lg:my-2 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
+      <div className="flex min-w-0 flex-1 flex-col bg-canvas lg:my-2 lg:ms-0 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
         <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setMobileOpen(true)}>
             <Icon icon={HambergerMenu} size={20} />

@@ -1,4 +1,4 @@
-import { ArrowLeft, Calendar1, Danger, TaskSquare, Timer1, TickCircle, UserSearch, Activity, Edit2, CloseCircle, AddCircle, DocumentText } from "iconsax-react";
+import { ArrowLeft, Calendar1, Danger, TaskSquare, Timer1, TickCircle, UserSearch, Activity,   DocumentText } from "iconsax-react";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -8,11 +8,12 @@ import { RingChart } from "@/components/charts/ring-chart";
 import { WeekCalendar } from "@/components/calendar";
 import { Icon } from "@/components/ui/icon";
 import { Select } from "@/components/ui/overlays";
-import { Avatar, Badge, Card, CardHeader, EmptyState, KpiCard } from "@/components/ui/primitives";
-import { candidateName, isStageSubmitted, processDays, stageOpenedAt, stageSubmittedAt, taskBucket, tasksFor, visibleCandidates } from "@/data/logic";
+import { Avatar, Badge, Button, Card, CardHeader, EmptyState, KpiCard } from "@/components/ui/primitives";
+import { ActivityList, useActivity } from "@/components/activity";
+import { candidateName, isStageSubmitted, processDays,  taskBucket, tasksFor, visibleCandidates } from "@/data/logic";
 import { STAGE_COLOR, STAGE_LABEL, STAGE_SHORT } from "@/data/meta";
 import type { Candidate, StageType } from "@/data/types";
-import { DAY, daysBetween, dueLabel, faDate, faDayMonth, faNum, faNumber, faWeekday, startOfToday } from "@/lib/fa";
+import { DAY,  dueLabel, faDate,  faNum,  faWeekday, startOfToday } from "@/lib/fa";
 import { useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -86,127 +87,25 @@ function StageRings({ candidates }: { candidates: Candidate[] }) {
   );
 }
 
-// ───── average duration per stage: one quiet colour, short rows ─────
-function StageDurations({ candidates }: { candidates: Candidate[] }) {
-  const types: StageType[] = ["tech", "psych", "hr", "lead", "ceo"];
-  const rows = types
-    .map((t) => {
-      const durations: number[] = [];
-      candidates.forEach((c) =>
-        c.stages.forEach((s, i) => {
-          if (s.type !== t || s.cancelled) return;
-          const open = stageOpenedAt(c, i);
-          if (!open) return;
-          durations.push(Math.max(0, daysBetween(open, stageSubmittedAt(s) ?? Date.now())));
-        }),
-      );
-      return { t, avg: durations.length ? durations.reduce((a, b) => a + b, 0) / durations.length : 0, n: durations.length };
-    })
-    .filter((r) => r.n > 0);
-  const max = Math.max(1, ...rows.map((r) => r.avg));
-  const slowest = rows.reduce<(typeof rows)[number] | undefined>((a, r) => (!a || r.avg > a.avg ? r : a), undefined);
-  return (
-    <Card className="h-full">
-      <CardHeader title="میانگین مدت هر مرحله" description="از باز شدن مرحله تا ثبت نتیجه" icon={<Icon icon={Timer1} size={18} />} />
-      <ul className="space-y-2.5 px-5 pb-5">
-        {rows.map((r, i) => {
-          const isSlow = r.t === slowest?.t;
-          return (
-            <li key={r.t} className="grid grid-cols-[88px_1fr_64px] items-center gap-3 text-[13px]">
-              <span className="flex items-center gap-2 text-foreground-alt">
-                <span className="size-1.5 rounded-full" style={{ background: STAGE_COLOR[r.t] }} />
-                {STAGE_SHORT[r.t]}
-              </span>
-              <span className="h-2 overflow-hidden rounded-full bg-muted">
-                <motion.span
-                  className={cn("block h-full rounded-full", isSlow ? "bg-brand" : "bg-foreground/25")}
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.max(4, (r.avg / max) * 100)}%` }}
-                  transition={{ delay: 0.1 + i * 0.06, duration: 0.7, ease }}
-                />
-              </span>
-              <span className={cn("text-start whitespace-nowrap", isSlow ? "font-bold" : "text-foreground-alt")}>
-                {faNumber(r.avg, 1)} <span className="font-normal text-muted-foreground">روز</span>
-              </span>
-            </li>
-          );
-        })}
-        {slowest && (
-          <li className="pt-1 text-[12.5px] leading-6 text-muted-foreground">
-            طولانی‌ترین مرحله <b className="font-bold text-foreground">{STAGE_LABEL[slowest.t]}</b> است.
-          </li>
-        )}
-      </ul>
-    </Card>
-  );
-}
-
-// ───── recent history as a dated timeline ─────
+// ───── recent history: the latest few, the rest on the history page ─────
 function History({ candidates }: { candidates: Candidate[] }) {
-  const { data } = useStore();
-  const groups = useMemo(() => {
-    type Item = { at: number; who: string; text: string; target: string; href: string; color: string; icon: typeof Edit2 };
-    const list: Item[] = [];
-    for (const c of candidates) {
-      const name = candidateName(c);
-      for (const s of c.stages)
-        for (const x of s.submissions) {
-          if (!x.submittedAt) continue;
-          const u = data.employees.find((e) => e.id === x.userId);
-          list.push({ at: x.submittedAt, who: u?.name ?? "", text: `نتیجه ${STAGE_LABEL[s.type]} را ثبت کرد`, target: name, href: `/candidates/${c.id}`, color: STAGE_COLOR[s.type], icon: Edit2 });
-        }
-      if (c.decisionAt && c.decision !== "pending")
-        list.push({
-          at: c.decisionAt,
-          who: data.employees.find((e) => e.roles.includes("ceo"))?.name ?? "مدیرعامل",
-          text: c.decision === "accepted" ? "تصمیم نهایی را پذیرش ثبت کرد" : "تصمیم نهایی را رد ثبت کرد",
-          target: name,
-          href: `/candidates/${c.id}`,
-          color: c.decision === "accepted" ? "var(--success)" : "var(--destructive-text)",
-          icon: c.decision === "accepted" ? TickCircle : CloseCircle,
-        });
-      list.push({ at: c.createdAt, who: data.employees.find((e) => e.id === c.createdBy)?.name ?? "", text: "متقاضی جدید ثبت کرد", target: name, href: `/candidates/${c.id}`, color: "var(--brand)", icon: AddCircle });
-    }
-    const top = list.sort((a, b) => b.at - a.at).slice(0, 9);
-    const byDay = new Map<number, Item[]>();
-    top.forEach((x) => {
-      const k = new Date(x.at).setHours(0, 0, 0, 0);
-      byDay.set(k, [...(byDay.get(k) ?? []), x]);
-    });
-    return [...byDay.entries()];
-  }, [candidates, data.employees]);
-  const today = startOfToday().getTime();
-  const dayLabel = (t: number) => (t === today ? "امروز" : t === today - DAY ? "دیروز" : `${faWeekday(t)}، ${faDayMonth(t)}`);
+  const items = useActivity(candidates).slice(0, 5);
   return (
     <Card className="h-full">
-      <CardHeader title="تاریخچه اخیر" description="آخرین ثبت‌ها و تصمیم‌ها" icon={<Icon icon={Activity} size={18} />} />
-      {groups.length ? (
-        <div className="space-y-4 px-5 pb-5">
-          {groups.map(([day, items], gi) => (
-            <section key={day}>
-              <h3 className="mb-1.5 text-[12px] font-medium text-muted-foreground">{dayLabel(day)}</h3>
-              <ol className="relative">
-                {items.map((a, i) => (
-                  <motion.li key={`${a.at}-${i}`} {...fade(gi * 2 + i)} className="relative flex gap-3 pb-3 last:pb-0">
-                    {i < items.length - 1 && <span className="absolute start-[15px] top-9 bottom-0 w-px bg-border" aria-hidden="true" />}
-                    <span className="relative">
-                      <Avatar name={a.who} size={32} />
-                      <span className="absolute -end-1 -bottom-1 flex size-[18px] items-center justify-center rounded-full border-2 border-card" style={{ background: a.color, color: "white" }}>
-                        <Icon icon={a.icon} size={10} variant="Bold" />
-                      </span>
-                    </span>
-                    <Link to={a.href} className="min-w-0 flex-1 rounded-lg text-[13.5px] leading-6 transition-colors hover:text-brand">
-                      <span className="font-bold">{a.who}</span> <span className="text-foreground-alt">{a.text}:</span> <span className="font-medium">{a.target}</span>
-                    </Link>
-                  </motion.li>
-                ))}
-              </ol>
-            </section>
-          ))}
-        </div>
-      ) : (
-        <EmptyState title="هنوز چیزی ثبت نشده است." />
-      )}
+      <CardHeader
+        title="تاریخچه اخیر"
+        description="آخرین ثبت‌ها و تصمیم‌ها"
+        icon={<Icon icon={Activity} size={18} />}
+        action={
+          <Button asChild variant="ghost" size="sm" className="text-brand">
+            <Link to="/history">
+              مشاهده بیشتر
+              <Icon icon={ArrowLeft} size={15} />
+            </Link>
+          </Button>
+        }
+      />
+      {items.length ? <ActivityList items={items} /> : <EmptyState title="هنوز چیزی ثبت نشده است." />}
     </Card>
   );
 }
@@ -225,9 +124,12 @@ function MyTasks() {
         description="مصاحبه‌هایی که نتیجه‌شان با شماست"
         icon={<Icon icon={TaskSquare} size={18} />}
         action={
-          <Link to="/inbox" className="text-[13px] font-medium text-brand hover:underline">
-            کارتابل
-          </Link>
+          <Button asChild variant="ghost" size="sm" className="text-brand">
+            <Link to="/inbox">
+              همه کارها
+              <Icon icon={ArrowLeft} size={15} />
+            </Link>
+          </Button>
         }
       />
       {tasks.length ? (
@@ -329,7 +231,7 @@ export function DashboardPage() {
           label="کارهای در انتظار شما"
           value={faNum(open.length)}
           icon={<Icon icon={TaskSquare} size={18} variant="Bulk" />}
-          tint={late.length ? "var(--destructive-text)" : "var(--stage-hr)"}
+          tint="var(--secondary)"
           href="/inbox"
           sub={
             late.length ? (
@@ -348,7 +250,7 @@ export function DashboardPage() {
               label="متقاضیان در جریان"
               value={faNum(inProgress.length)}
               icon={<Icon icon={UserSearch} size={18} variant="Bulk" />}
-              tint="var(--stage-lead)"
+              tint="var(--brand)"
               href="/candidates"
               sub={awaitingDecision ? `${faNum(awaitingDecision)} نفر منتظر تصمیم نهایی` : "کسی منتظر تصمیم نهایی نیست"}
             />
@@ -361,7 +263,7 @@ export function DashboardPage() {
                 </>
               }
               icon={<Icon icon={Timer1} size={18} variant="Bulk" />}
-              tint="var(--stage-psych)"
+              tint="var(--secondary)"
               sub={`از ثبت تا تصمیم نهایی · ${faNum(acceptedMonth)} پذیرش در ۳۰ روز اخیر`}
             />
           </>
@@ -371,7 +273,7 @@ export function DashboardPage() {
               label="متقاضیان شما"
               value={faNum(inProgress.length)}
               icon={<Icon icon={UserSearch} size={18} variant="Bulk" />}
-              tint="var(--stage-lead)"
+              tint="var(--brand)"
               href="/candidates"
               sub="در جریان و مرتبط با شما"
             />
@@ -379,7 +281,7 @@ export function DashboardPage() {
               label="نتیجه‌های ثبت‌شده"
               value={faNum(mySubmitted)}
               icon={<Icon icon={TickCircle} size={18} variant="Bulk" />}
-              tint="var(--stage-psych)"
+              tint="var(--secondary)"
               sub="در ۳۰ روز اخیر"
             />
           </>
@@ -390,22 +292,17 @@ export function DashboardPage() {
         <WeekCalendar />
       </motion.div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <motion.div {...fade(3)} className="min-w-0 lg:col-span-2">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+        <motion.div {...fade(3)} className="h-full min-w-0">
           <MyTasks />
         </motion.div>
-        <motion.div {...fade(4)}>
+        <motion.div {...fade(4)} className="h-full min-w-0">
           <StageRings candidates={candidates} />
         </motion.div>
       </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <motion.div {...fade(5)} className="min-w-0 lg:col-span-2">
-          <History candidates={candidates} />
-        </motion.div>
-        <motion.div {...fade(6)}>
-          <StageDurations candidates={candidates} />
-        </motion.div>
-      </div>
+      <motion.div {...fade(5)}>
+        <History candidates={candidates} />
+      </motion.div>
     </div>
   );
 }

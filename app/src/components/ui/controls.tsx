@@ -19,7 +19,7 @@ export function Switch({ checked, onCheckedChange, id, disabled, "aria-label": a
       disabled={disabled}
       aria-label={ariaLabel}
       dir="rtl"
-      className="peer relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent bg-border-strong transition-colors data-[state=checked]:bg-brand disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-brand/25 focus-visible:outline-none"
+      className="peer relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-transparent bg-border-strong transition-colors data-[state=checked]:bg-primary disabled:opacity-50 focus-visible:ring-[3px] focus-visible:ring-brand/25 focus-visible:outline-none"
     >
       <SW.Thumb className="pointer-events-none block size-5 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(.3,1.4,.6,1)] data-[state=checked]:-translate-x-5 data-[state=unchecked]:-translate-x-0.5" />
     </SW.Root>
@@ -34,9 +34,9 @@ export function Checkbox({ checked, onCheckedChange, id, "aria-label": ariaLabel
       checked={checked}
       onCheckedChange={(v) => onCheckedChange(v === true)}
       aria-label={ariaLabel}
-      className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-input-bg shadow-2xs transition-colors data-[state=checked]:border-brand data-[state=checked]:bg-brand focus-visible:ring-[3px] focus-visible:ring-brand/25 focus-visible:outline-none"
+      className="flex size-[18px] shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-input-bg shadow-2xs transition-colors data-[state=checked]:border-primary data-[state=checked]:bg-primary focus-visible:ring-[3px] focus-visible:ring-brand/25 focus-visible:outline-none"
     >
-      <CB.Indicator className="text-white data-[state=checked]:animate-in data-[state=checked]:zoom-in-50 dark:text-[#0a0a0a]">
+      <CB.Indicator className="text-white data-[state=checked]:animate-in data-[state=checked]:zoom-in-50">
         <svg viewBox="0 0 12 12" className="size-3" fill="none" aria-hidden="true">
           <path d="M2.5 6.2 5 8.5l4.5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
@@ -256,7 +256,7 @@ export function DatePicker({ value, onChange, id, placeholder = "انتخاب ت
                 className={cn(
                   "flex h-9 items-center justify-center rounded-lg text-[13.5px] transition-colors hover:bg-accent disabled:opacity-30 disabled:hover:bg-transparent",
                   isToday && !isSel && "font-bold text-brand",
-                  isSel && "bg-brand text-white hover:bg-brand dark:text-[#0a0a0a]",
+                  isSel && "bg-primary text-primary-foreground hover:bg-primary",
                   persianWeekIndex(dt) === 6 && !isSel && "text-destructive-text/80",
                 )}
               >

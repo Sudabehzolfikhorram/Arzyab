@@ -1,4 +1,4 @@
-import { Add, ArrowLeft, ArrowRight, Copy, Danger, DocumentText, Eye, Trash, TickCircle, Edit2, DocumentCopy } from "iconsax-react";
+import { Add, ArrowLeft, ArrowRight, Copy, Danger, DocumentText, Eye, Trash, TickCircle, Edit2,  Element3, RowVertical } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -7,7 +7,7 @@ import { TeamMark } from "@/components/team-visual";
 import { InfoTip, RangeSlider, Segmented } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
 import { ConfirmDialog, Dialog, Select, Tooltip } from "@/components/ui/overlays";
-import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can } from "@/data/logic";
 import { CRITERIA_SUGGESTIONS, FORM_SECTIONS, FORM_SECTION_INFO, LEVELS, levelFa } from "@/data/meta";
 import type { AssessmentForm, Criterion, Level } from "@/data/types";
@@ -15,6 +15,7 @@ import { faDate, faNum } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
+import { ToolLogo } from "@/components/tool-logo";
 
 const SECTION_TONE = ["var(--brand)", "color-mix(in oklab, var(--brand) 55%, var(--card))", "color-mix(in oklab, var(--brand) 28%, var(--card))"];
 
@@ -29,15 +30,37 @@ function useFormUsage() {
 
 const levelLabel = (l: AssessmentForm["level"]) => (l === "all" ? "همه سطوح" : levelFa(l));
 
+type ViewMode = "cards" | "table";
+const VIEW_KEY = "arzyab.forms.view";
+
 export function FormsPage() {
   const { data } = useStore();
   const me = useMe();
-  const navigate = useNavigate();
   const usage = useFormUsage();
   const canEdit = can(me, "formsEdit");
   const [filter, setFilter] = useState<"all" | "published" | "draft">("all");
+  const [view, setViewState] = useState<ViewMode>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+    } catch {
+      return "cards";
+    }
+  });
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  };
   const drafts = data.forms.filter((f) => f.status === "draft").length;
   const list = data.forms.filter((f) => filter === "all" || f.status === filter);
+  const rows = list.map((f) => {
+    const team = data.teams.find((t) => t.id === f.teamId);
+    const u = usage(f.id);
+    return { f, team, positions: u.positions.length, weight: f.criteria.reduce((s, c) => s + c.weight, 0) };
+  });
   return (
     <div>
       <PageHeader
@@ -54,85 +77,124 @@ export function FormsPage() {
           )
         }
       />
-      <Segmented
-        size="sm"
-        className="mb-5 w-auto"
-        aria-label="وضعیت فرم"
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: "all", label: `همه ${faNum(data.forms.length)}` },
-          { value: "published", label: "منتشرشده" },
-          { value: "draft", label: `پیش‌نویس ${faNum(drafts)}` },
-        ]}
-      />
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <Segmented
+          size="sm"
+          className="w-auto"
+          aria-label="وضعیت فرم"
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { value: "all", label: `همه ${faNum(data.forms.length)}` },
+            { value: "published", label: "منتشرشده" },
+            { value: "draft", label: `پیش‌نویس ${faNum(drafts)}` },
+          ]}
+        />
+        <Segmented
+          size="sm"
+          className="w-auto"
+          aria-label="نوع نمایش"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "cards", label: "کارت", icon: <Icon icon={Element3} size={15} /> },
+            { value: "table", label: "جدول", icon: <Icon icon={RowVertical} size={15} /> },
+          ]}
+        />
+      </div>
       {list.length === 0 ? (
         <Card>
           <EmptyState icon={<Icon icon={DocumentText} size={26} variant="Bulk" />} title={filter === "draft" ? "پیش‌نویسی ندارید" : "هنوز فرمی ساخته نشده است"} />
         </Card>
+      ) : view === "table" ? (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-[13.5px]">
+              <thead>
+                <tr className="border-b border-border bg-muted/50 text-[12.5px] text-muted-foreground">
+                  <th className="px-5 py-2.5 text-start font-medium">فرم</th>
+                  <th className="px-3 py-2.5 text-start font-medium">سطح</th>
+                  <th className="px-3 py-2.5 text-start font-medium">معیار</th>
+                  <th className="px-3 py-2.5 text-start font-medium">مجموع وزن</th>
+                  <th className="px-3 py-2.5 text-start font-medium">موقعیت</th>
+                  <th className="px-3 py-2.5 text-start font-medium">به‌روزرسانی</th>
+                  <th className="px-5 py-2.5 text-start font-medium">وضعیت</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {rows.map(({ f, team, positions, weight }) => (
+                  <tr key={f.id} className="group relative transition-colors hover:bg-muted/40">
+                    <td className="px-5 py-3">
+                      <div className="flex items-center gap-3">
+                        <FormMark team={team} size={34} />
+                        <div className="min-w-0">
+                          <Link to={`/forms/${f.id}`} className="font-bold after:absolute after:inset-0 focus-visible:outline-none group-hover:text-brand">
+                            {f.title}
+                          </Link>
+                          <p className="text-[12px] text-muted-foreground">{team ? `تیم ${team.name}` : "همه تیم‌ها"}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 text-foreground-alt">{levelLabel(f.level)}</td>
+                    <td className="px-3 py-3 font-medium tabular-nums">{faNum(f.criteria.length)}</td>
+                    <td className="px-3 py-3 font-medium tabular-nums">{faNum(weight)}</td>
+                    <td className="px-3 py-3 font-medium tabular-nums">{faNum(positions)}</td>
+                    <td className="px-3 py-3 text-muted-foreground">{faDate(f.updatedAt)}</td>
+                    <td className="px-5 py-3">{f.status === "draft" ? <Badge tone="warning">پیش‌نویس</Badge> : <Badge tone="success">منتشرشده</Badge>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {list.map((f, i) => {
-            const team = data.teams.find((t) => t.id === f.teamId);
-            const u = usage(f.id);
-            const weight = f.criteria.reduce((s, c) => s + c.weight, 0);
-            const base = f.basedOnId ? data.forms.find((x) => x.id === f.basedOnId) : undefined;
-            return (
-              <motion.div key={f.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-                <Card className="group relative flex h-full flex-col transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md">
-                  <div className="flex items-start gap-3 p-5 pb-4">
-                    {team ? (
-                      <TeamMark team={team} size={40} />
-                    ) : (
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-                        <Icon icon={DocumentText} size={20} variant="Bulk" />
-                      </span>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <h2 className="text-[15.5px] font-bold leading-7">
-                        <Link to={`/forms/${f.id}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-brand">
-                          {f.title}
-                        </Link>
-                      </h2>
-                      <p className="truncate text-[12.5px] text-muted-foreground">
-                        {team ? `تیم ${team.name}` : "همه تیم‌ها"} · {levelLabel(f.level)}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 flex-col items-end gap-1">
-                      {f.status === "draft" ? <Badge tone="warning">پیش‌نویس</Badge> : <Badge tone="outline">نسخه {faNum(f.version)}</Badge>}
-                    </div>
+          {rows.map(({ f, team, positions, weight }, i) => (
+            <motion.div key={f.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+              <Card className="group relative flex h-full flex-col text-start transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md">
+                <div className="flex items-start gap-3 p-5">
+                  <FormMark team={team} size={40} />
+                  <div className="min-w-0 flex-1">
+                    <h2 className="text-[15.5px] font-bold leading-7">
+                      <Link to={`/forms/${f.id}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-brand">
+                        {f.title}
+                      </Link>
+                    </h2>
+                    <p className="truncate text-[12.5px] text-muted-foreground">
+                      {team ? `تیم ${team.name}` : "همه تیم‌ها"} · {levelLabel(f.level)}
+                    </p>
                   </div>
-                  {f.description && <p className="-mt-1 line-clamp-2 px-5 text-[13px] leading-6 text-muted-foreground">{f.description}</p>}
-                  <dl className="mx-5 mt-4 mb-4 grid grid-cols-3 divide-x divide-border rounded-xl bg-muted/50 py-2.5 text-center">
-                    {[
-                      ["معیار", faNum(f.criteria.length)],
-                      ["مجموع وزن", faNum(weight)],
-                      ["موقعیت", faNum(u.positions.length)],
-                    ].map(([k, v]) => (
-                      <div key={k}>
-                        <dt className="text-[11.5px] text-muted-foreground">{k}</dt>
-                        <dd className="text-[15px] font-bold tabular-nums">{v}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border px-5 py-2.5 text-[12px] text-muted-foreground">
-                    <span className="truncate">{base ? `بر پایه «${base.title}»` : `به‌روزرسانی ${faDate(f.updatedAt)}`}</span>
-                    {canEdit && (
-                      <Tooltip content="ساخت فرم جدید از روی این فرم">
-                        <Button variant="ghost" size="sm" className="relative z-10 -me-2 h-8 text-[12.5px]" onClick={() => navigate(`/forms/new?from=${f.id}`)}>
-                          <Icon icon={DocumentCopy} size={15} />
-                          ساخت از روی این
-                        </Button>
-                      </Tooltip>
-                    )}
-                  </div>
-                </Card>
-              </motion.div>
-            );
-          })}
+                  {f.status === "draft" && <Badge tone="warning">پیش‌نویس</Badge>}
+                </div>
+                <dl className="mx-5 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
+                  {[
+                    ["معیار", faNum(f.criteria.length)],
+                    ["مجموع وزن", faNum(weight)],
+                    ["موقعیت", faNum(positions)],
+                  ].map(([k, v], j) => (
+                    <div key={k} className={cn("px-4", j > 0 && "border-s border-border")}>
+                      <dt className="text-[11.5px] text-muted-foreground">{k}</dt>
+                      <dd className="mt-0.5 text-[16px] font-bold tabular-nums">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-auto border-t border-border px-5 py-3 text-[12px] text-muted-foreground">به‌روزرسانی {faDate(f.updatedAt)}</p>
+              </Card>
+            </motion.div>
+          ))}
         </div>
       )}
     </div>
+  );
+}
+
+function FormMark({ team, size }: { team?: Parameters<typeof TeamMark>[0]["team"]; size: number }) {
+  return team ? (
+    <TeamMark team={team} size={size} />
+  ) : (
+    <span className="flex shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand" style={{ width: size, height: size }}>
+      <Icon icon={DocumentText} size={size / 2} variant="Bulk" />
+    </span>
   );
 }
 
@@ -290,37 +352,30 @@ export function FormBuilderPage() {
           <Card className="p-5">
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <label htmlFor="form-title" className="sr-only">
-                  عنوان فرم
-                </label>
-                <input
-                  id="form-title"
-                  disabled={!canEdit}
-                  value={f.title}
-                  aria-invalid={!!err.title}
-                  onChange={(e) => patch({ title: e.target.value })}
-                  placeholder={base ? `عنوان تازه، مثلاً ${base.title} جونیور` : "عنوان فرم، مثلاً ارزیابی بک‌اند"}
-                  className={cn(
-                    "w-full rounded-lg bg-transparent px-2 py-1 -mx-2 text-[20px] font-bold leading-9 outline-none transition-colors placeholder:font-medium placeholder:text-muted-foreground/70 hover:bg-muted/50 focus:bg-muted/50 disabled:hover:bg-transparent",
-                    err.title && "bg-destructive-subtle/40",
-                  )}
-                />
-                {err.title && <p className="mt-1 text-[12.5px] text-destructive-text">{err.title}</p>}
-                <label htmlFor="form-desc" className="sr-only">
-                  توضیح فرم
-                </label>
-                <textarea
-                  id="form-desc"
-                  disabled={!canEdit}
-                  rows={2}
-                  value={f.description}
-                  onChange={(e) => patch({ description: e.target.value })}
-                  placeholder="توضیح کوتاه: این فرم برای کدام نقش است و ارزیاب به چه چیزی توجه کند؟"
-                  className="-mx-2 mt-1 w-full resize-none rounded-lg bg-transparent px-2 py-1 text-[13.5px] leading-6 text-foreground-alt outline-none transition-colors placeholder:text-muted-foreground/70 hover:bg-muted/50 focus:bg-muted/50 disabled:hover:bg-transparent"
-                />
+                <Field label="عنوان فرم" htmlFor="form-title" required error={err.title}>
+                  <Input
+                    id="form-title"
+                    disabled={!canEdit}
+                    value={f.title}
+                    aria-invalid={!!err.title}
+                    onChange={(e) => patch({ title: e.target.value })}
+                    placeholder={base ? `مثلاً ${base.title} (جونیور)` : "مثلاً ارزیابی فنی توسعه‌دهنده بک‌اند"}
+                    className="h-11 text-[16px] font-medium"
+                  />
+                </Field>
+                <Field label="توضیح فرم" htmlFor="form-desc" className="mt-4" hint="به ارزیاب کمک می‌کند بداند روی چه چیزی تمرکز کند.">
+                  <Textarea
+                    id="form-desc"
+                    disabled={!canEdit}
+                    rows={2}
+                    value={f.description}
+                    onChange={(e) => patch({ description: e.target.value })}
+                    placeholder="مثلاً: برای موقعیت‌های بک‌اند تیم پرداخت. تمرکز روی طراحی API، پایگاه داده و کیفیت کد است."
+                  />
+                </Field>
               </div>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
               <Select aria-label="تیم" className="w-auto min-w-40" disabled={!canEdit} value={f.teamId ?? "none"} onValueChange={(v) => patch({ teamId: v === "none" ? undefined : v })} options={teamOptions} />
               <Select
                 aria-label="سطح هدف"
@@ -365,40 +420,36 @@ export function FormBuilderPage() {
                           exit={{ opacity: 0, height: 0 }}
                           className={cn("rounded-xl border border-border bg-muted/25 px-3.5 pt-2.5 pb-3", err.criteria && !c.title.trim() && "border-destructive/60")}
                         >
-                          <div className="flex items-center gap-1">
-                            <input
-                              aria-label="عنوان معیار"
-                              disabled={!canEdit}
-                              value={c.title}
-                              placeholder="عنوان معیار"
-                              onChange={(e) => setCrit(c.id, { title: e.target.value })}
-                              className="-ms-1.5 h-9 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-[14px] font-medium outline-none transition-colors hover:bg-card focus:bg-card focus:ring-2 focus:ring-brand/20"
-                            />
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                            <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
+                              <ToolLogo name={c.title} />
+                              <input
+                                aria-label="عنوان معیار"
+                                disabled={!canEdit}
+                                value={c.title}
+                                placeholder={CRIT_PLACEHOLDER[si].title}
+                                onChange={(e) => setCrit(c.id, { title: e.target.value })}
+                                className="-ms-1.5 h-9 min-w-0 flex-1 rounded-lg bg-transparent px-1.5 text-start text-[14px] font-bold outline-none transition-colors hover:bg-card focus:bg-card focus:ring-2 focus:ring-brand/20"
+                              />
+                            </div>
+                            <WeightPicker value={c.weight} disabled={!canEdit} label={c.title} onChange={(v) => setCrit(c.id, { weight: v })} />
                             {canEdit && (
                               <Tooltip content="حذف معیار">
-                                <Button variant="ghost" size="icon-sm" aria-label={`حذف ${c.title || "معیار"}`} onClick={() => setF((x) => ({ ...x, criteria: x.criteria.filter((y) => y.id !== c.id) }))}>
+                                <Button variant="ghost" size="icon-sm" className="-me-1.5" aria-label={`حذف ${c.title || "معیار"}`} onClick={() => setF((x) => ({ ...x, criteria: x.criteria.filter((y) => y.id !== c.id) }))}>
                                   <Icon icon={Trash} size={16} />
                                 </Button>
                               </Tooltip>
                             )}
                           </div>
-                          <div className="mt-1 grid items-end gap-x-5 gap-y-2 sm:grid-cols-[1fr_220px]">
-                            <input
-                              aria-label="توضیح معیار"
-                              disabled={!canEdit}
-                              placeholder="راهنمای کوتاه برای ارزیاب (اختیاری)"
-                              value={c.description}
-                              onChange={(e) => setCrit(c.id, { description: e.target.value })}
-                              className="-ms-1.5 h-8 min-w-0 rounded-lg bg-transparent px-1.5 text-[12.5px] text-muted-foreground outline-none transition-colors hover:bg-card focus:bg-card focus:text-foreground focus:ring-2 focus:ring-brand/20"
-                            />
-                            <div className="flex items-center gap-2">
-                              <span className="flex shrink-0 items-center text-[12px] text-muted-foreground">
-                                وزن
-                                <InfoTip className="size-4">اهمیت این معیار در نمره نهایی؛ ۱ کم‌اهمیت و ۵ بسیار مهم.</InfoTip>
-                              </span>
-                              <RangeSlider aria-label={`وزن ${c.title}`} className="pt-7" disabled={!canEdit} value={c.weight} onChange={(v) => setCrit(c.id, { weight: v as Criterion["weight"] })} />
-                            </div>
-                          </div>
+                          <Textarea
+                            aria-label="راهنمای ارزیاب برای این معیار"
+                            disabled={!canEdit}
+                            rows={2}
+                            placeholder={CRIT_PLACEHOLDER[si].description}
+                            value={c.description}
+                            onChange={(e) => setCrit(c.id, { description: e.target.value })}
+                            className="mt-2 min-h-0 bg-card text-[13px] leading-6"
+                          />
                         </motion.li>
                       ))}
                     </AnimatePresence>
@@ -406,7 +457,7 @@ export function FormBuilderPage() {
                 )}
                 <div className="p-5 pt-3">
                   {canEdit ? (
-                    <CriterionAdder section={si as Criterion["section"]} taken={f.criteria.map((c) => c.title)} onAdd={(t) => addCrit(si as Criterion["section"], t)} empty={!list.length} />
+                    <CriterionAdder section={si as Criterion["section"]} taken={f.criteria.map((c) => c.title)} onAdd={(t) => addCrit(si as Criterion["section"], t)} empty={!list.length} placeholder={CRIT_PLACEHOLDER[si].adder} />
                   ) : (
                     !list.length && <p className="text-[13px] text-muted-foreground">این بخش معیاری ندارد.</p>
                   )}
@@ -521,7 +572,46 @@ export function FormBuilderPage() {
 }
 
 /** Type to search suggested criteria; Enter adds the highlighted one, or what you typed as a new criterion. */
-function CriterionAdder({ section, taken, onAdd, empty }: { section: Criterion["section"]; taken: string[]; onAdd: (title: string) => void; empty: boolean }) {
+const CRIT_PLACEHOLDER = [
+  { title: "مثلاً طراحی API", description: "راهنمای ارزیاب (اختیاری)؛ مثلاً: می‌تواند برای یک مسئله واقعی API ساده و قابل نگهداری طراحی کند.", adder: "افزودن مهارت؛ مثلاً طراحی پایگاه داده" },
+  { title: "مثلاً Docker", description: "راهنمای ارزیاب (اختیاری)؛ مثلاً: در پروژه واقعی با آن کار کرده، نه فقط آشنایی اولیه.", adder: "افزودن ابزار؛ مثلاً Figma یا Docker" },
+  { title: "مثلاً کار تیمی", description: "راهنمای ارزیاب (اختیاری)؛ مثلاً: بازخورد را بدون حالت تدافعی می‌پذیرد و به کار می‌گیرد.", adder: "افزودن شایستگی؛ مثلاً پذیرش بازخورد" },
+];
+
+/** Weight 1–5 as five compact steps; sits opposite the criterion title. */
+function WeightPicker({ value, onChange, disabled, label }: { value: number; onChange: (v: Criterion["weight"]) => void; disabled?: boolean; label: string }) {
+  return (
+    <div className="flex shrink-0 items-center gap-2">
+      <span className="flex items-center text-[12px] text-muted-foreground">
+        وزن
+        <InfoTip className="size-4">اهمیت این معیار در نمره نهایی؛ ۱ کم‌اهمیت و ۵ بسیار مهم.</InfoTip>
+      </span>
+      <div role="radiogroup" aria-label={`وزن ${label}`} className="flex gap-0.5 rounded-lg border border-border bg-card p-0.5">
+        {[1, 2, 3, 4, 5].map((n) => {
+          const on = n === value;
+          return (
+            <button
+              key={n}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => onChange(n as Criterion["weight"])}
+              className={cn(
+                "flex size-7 items-center justify-center rounded-md text-[12.5px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30 disabled:cursor-not-allowed",
+                on ? "bg-primary text-primary-foreground" : n < value ? "bg-brand-soft text-brand" : "text-muted-foreground hover:bg-muted",
+              )}
+            >
+              {faNum(n)}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CriterionAdder({ section, taken, onAdd, empty, placeholder }: { section: Criterion["section"]; taken: string[]; onAdd: (title: string) => void; empty: boolean; placeholder: string }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -584,7 +674,7 @@ function CriterionAdder({ section, taken, onAdd, empty }: { section: Criterion["
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 120)}
           onKeyDown={onKey}
-          placeholder={empty ? "اولین معیار را بنویسید؛ مثلاً fi برای Figma" : "افزودن معیار…"}
+          placeholder={empty ? placeholder : "افزودن معیار دیگر…"}
           className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-muted-foreground"
         />
         {q && <kbd className="hidden rounded border border-border bg-card px-1.5 text-[11px] text-muted-foreground sm:block">Enter</kbd>}
@@ -620,6 +710,7 @@ function CriterionAdder({ section, taken, onAdd, empty }: { section: Criterion["
                   </>
                 ) : (
                   <>
+                    <ToolLogo name={o} size={16} />
                     <span className="min-w-0 flex-1 truncate" dir="auto">
                       {o}
                     </span>
@@ -664,8 +755,9 @@ function FormPreview({ open, onOpenChange, form }: { open: boolean; onOpenChange
               <ul className="space-y-2">
                 {list.map((c) => (
                   <li key={c.id} className="rounded-xl border border-border p-3">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-[13.5px] font-medium" dir="auto">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex items-center gap-2 text-[13.5px] font-medium" dir="auto">
+                        <ToolLogo name={c.title} size={16} />
                         {c.title || "بدون عنوان"}
                       </span>
                       <span className="text-[11.5px] text-muted-foreground">وزن {faNum(c.weight)}</span>

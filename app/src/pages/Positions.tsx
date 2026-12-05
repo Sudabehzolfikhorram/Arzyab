@@ -199,7 +199,7 @@ function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: num
           {cands.length ? (
             <Link
               to={`/candidates?position=${p.id}`}
-              className="group/l inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-soft py-1 ps-1 pe-3 text-[13px] font-medium text-brand transition-colors hover:bg-brand hover:text-white dark:hover:text-[#0c0d10]"
+              className="group/l inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-soft py-1 ps-1 pe-3 text-[13px] font-medium text-brand transition-colors hover:bg-primary hover:text-primary-foreground"
             >
               <span className="flex -space-x-2 space-x-reverse">
                 {pending.slice(0, 3).map((c) => (

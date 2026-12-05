@@ -258,13 +258,28 @@ export function Select({
   value?: string;
   onValueChange: (v: string) => void;
   placeholder?: string;
-  options: { value: string; label: ReactNode; hint?: ReactNode; disabled?: boolean }[];
+  options: { value: string; label: ReactNode; hint?: ReactNode; disabled?: boolean; group?: string }[];
   id?: string;
   invalid?: boolean;
   disabled?: boolean;
   className?: string;
   "aria-label"?: string;
 }) {
+  const item = (o: (typeof options)[number]) => (
+    <S.Item
+      key={o.value}
+      value={o.value}
+      disabled={o.disabled}
+      className="relative flex min-h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg ps-2.5 pe-8 text-[14px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+    >
+      <S.ItemText>{o.label}</S.ItemText>
+      {o.hint && <span className="text-[12px] text-muted-foreground">{o.hint}</span>}
+      <S.ItemIndicator className="absolute end-2 text-brand">
+        <Icon icon={TickCircle} size={16} variant="Bold" />
+      </S.ItemIndicator>
+    </S.Item>
+  );
+  const groups = options.some((o) => o.group) ? [...new Set(options.map((o) => o.group ?? ""))] : null;
   return (
     <S.Root value={value || undefined} onValueChange={onValueChange} disabled={disabled} dir="rtl">
       <S.Trigger
@@ -289,20 +304,14 @@ export function Select({
           className={cn("z-50 max-h-[min(var(--radix-select-content-available-height),320px)] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-xl border border-border bg-popover shadow-pop", popAnim)}
         >
           <S.Viewport className="p-1.5">
-            {options.map((o) => (
-              <S.Item
-                key={o.value}
-                value={o.value}
-                disabled={o.disabled}
-                className="relative flex min-h-9 cursor-pointer select-none items-center justify-between gap-3 rounded-lg ps-2.5 pe-8 text-[14px] outline-none data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
-              >
-                <S.ItemText>{o.label}</S.ItemText>
-                {o.hint && <span className="text-[12px] text-muted-foreground">{o.hint}</span>}
-                <S.ItemIndicator className="absolute end-2 text-brand">
-                  <Icon icon={TickCircle} size={16} variant="Bold" />
-                </S.ItemIndicator>
-              </S.Item>
-            ))}
+            {groups
+              ? groups.map((g, gi) => (
+                  <S.Group key={g || gi} className={cn(gi > 0 && "mt-1 border-t border-border pt-1")}>
+                    {g && <S.Label className="px-2.5 pt-1.5 pb-1 text-[12px] font-medium text-muted-foreground">{g}</S.Label>}
+                    {options.filter((o) => (o.group ?? "") === g).map(item)}
+                  </S.Group>
+                ))
+              : options.map(item)}
           </S.Viewport>
         </S.Content>
       </S.Portal>

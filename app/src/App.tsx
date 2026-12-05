@@ -11,6 +11,7 @@ import { ForgotPasswordPage } from "@/pages/Login";
 import { NoAccess, NotFound } from "@/pages/System";
 const DashboardPage = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
 const InboxPage = lazy(() => import("@/pages/Inbox").then((m) => ({ default: m.InboxPage })));
+const HistoryPage = lazy(() => import("@/pages/History").then((m) => ({ default: m.HistoryPage })));
 const TeamsPage = lazy(() => import("@/pages/Teams").then((m) => ({ default: m.TeamsPage })));
 const CandidatesPage = lazy(() => import("@/pages/Candidates").then((m) => ({ default: m.CandidatesPage })));
 const CandidateDetailPage = lazy(() => import("@/pages/CandidateDetail").then((m) => ({ default: m.CandidateDetailPage })));
@@ -70,6 +71,7 @@ export default function App() {
               >
                 <Route index element={<DashboardPage />} />
                 <Route path="inbox" element={<Guard area="inbox"><InboxPage /></Guard>} />
+                <Route path="history" element={<HistoryPage />} />
                 <Route path="teams" element={<Guard area="teams"><TeamsPage /></Guard>} />
                 <Route path="teams/:id" element={<Guard area="teams"><TeamsPage /></Guard>} />
                 <Route path="my-team" element={<Navigate to="/teams" replace />} />

@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Add, ArrowDown, ArrowLeft2, ArrowRight, ArrowRight2, ArrowUp, Briefcase, Calendar1, CloseCircle, Danger, DocumentText, DocumentUpload, HambergerMenu, Link21, Profile, Routing2, TickCircle, Timer1, Trash } from "iconsax-react";
+import { Add, ArrowDown, ArrowLeft2, ArrowRight,  ArrowUp, Briefcase,  CloseCircle, Danger, DocumentText, DocumentUpload, HambergerMenu, Link21, Profile, Routing2, TickCircle, Timer1, Trash } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -15,7 +15,7 @@ import { candidateName, isStageSubmitted } from "@/data/logic";
 import { COLLAB, DEGREES, MULTI_ASSIGNEE, STAGE_COLOR, STAGE_LABEL, STAGE_ROLE, STAGE_SHORT, STAGE_TEMPLATES, levelFa } from "@/data/meta";
 import { SWITCHABLE_IDS } from "@/data/seed";
 import type { Candidate, Stage, StageType } from "@/data/types";
-import { DAY, faDayMonth, faMonthName, faNum, faWeekday, jalaliParts, persianWeekIndex, startOfPersianWeek, startOfToday, toLatinDigits } from "@/lib/fa";
+import { DAY, faDayMonth,  faNum, faWeekday,  persianWeekIndex,  startOfToday, toLatinDigits } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
@@ -259,51 +259,45 @@ export function NewCandidatePage() {
           <Section id="fld-position" n={1} title="موقعیت شغلی" description="ارزیاب‌های پیش‌فرض از تیم همین موقعیت پیشنهاد می‌شوند." icon={Briefcase} invalid={!!err.position} done={!!pos}>
             {openPositions.length ? (
               <div className="space-y-3">
-                {positionsByTeam.map(({ team: t, list }) => (
-                  <div key={t.id}>
-                    <p className="mb-1.5 flex items-center gap-2 text-[12.5px] font-medium text-muted-foreground">
-                      <TeamMark team={t} size={20} />
-                      تیم {t.name}
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {list.map((p) => {
-                        const j = data.jobTitles.find((x) => x.id === p.jobTitleId);
-                        const on = p.id === positionId;
-                        return (
-                          <button
-                            key={p.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            onClick={() => {
-                              setPositionId(p.id);
-                              setErr((x) => ({ ...x, position: undefined }));
-                            }}
-                            className={cn(
-                              "flex items-center gap-3 rounded-xl border p-3 text-start transition-[border-color,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
-                              on ? "border-brand bg-brand-soft/50 shadow-xs" : "border-border hover:border-border-strong",
-                            )}
-                          >
-                            <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-full border-2", on ? "border-brand" : "border-border-strong")}>
-                              {on && <span className="size-2.5 rounded-full bg-brand" />}
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-[14px] font-bold">{j?.title}</span>
-                              <span className="block truncate text-[12px] text-muted-foreground">
-                                {levelFa(p.level)} · {COLLAB[p.collab]} · {p.hub}
-                              </span>
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                <Select
+                  id="cand-position"
+                  aria-label="موقعیت شغلی"
+                  placeholder="موقعیت شغلی را انتخاب کنید"
+                  invalid={!!err.position}
+                  value={positionId}
+                  onValueChange={(v) => {
+                    setPositionId(v);
+                    setErr((x) => ({ ...x, position: undefined }));
+                  }}
+                  className="h-11"
+                  options={positionsByTeam.flatMap(({ team: t, list }) =>
+                    list.map((p) => ({
+                      value: p.id,
+                      group: `تیم ${t.name}`,
+                      label: `${data.jobTitles.find((x) => x.id === p.jobTitleId)?.title ?? "—"} · ${levelFa(p.level)}`,
+                      hint: `${COLLAB[p.collab]} · ${p.hub}`,
+                    })),
+                  )}
+                />
+                {pos && (
+                  <div className="flex items-center gap-3 rounded-xl bg-muted/60 px-3 py-2.5">
+                    {(() => {
+                      const t = data.teams.find((x) => x.id === pos.teamId);
+                      return t ? <TeamMark team={t} size={32} /> : null;
+                    })()}
+                    <span className="min-w-0 flex-1 text-[13px]">
+                      <b className="block truncate font-bold">{data.jobTitles.find((x) => x.id === pos.jobTitleId)?.title}</b>
+                      <span className="block truncate text-muted-foreground">
+                        تیم {data.teams.find((x) => x.id === pos.teamId)?.name} · {levelFa(pos.level)} · {COLLAB[pos.collab]} · {pos.hub}
+                      </span>
+                    </span>
                   </div>
-                ))}
+                )}
                 {err.position && <p className="text-[12.5px] text-destructive-text">{err.position}</p>}
                 {form && (
                   <p className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
                     <Icon icon={DocumentText} size={14} />
-                    فرم ارزیابی فنی این موقعیت: {form.title} (نسخه {faNum(form.version)})
+                    فرم ارزیابی فنی این موقعیت: {form.title}
                   </p>
                 )}
               </div>
@@ -533,15 +527,6 @@ export function NewCandidatePage() {
                     </ol>
                   </SortableContext>
                 </DndContext>
-                <InterviewPlanner
-                  stages={stages}
-                  busy={busy}
-                  activeKey={activeKey}
-                  onPick={(day) => {
-                    const key = activeKey ?? stages[0]?.key;
-                    if (key) updateStage(key, { date: day });
-                  }}
-                />
               </>
             )}
             {err.stages && <p className="mt-2 text-[12.5px] text-destructive-text">{err.stages}</p>}
@@ -633,118 +618,6 @@ export function NewCandidatePage() {
         cancelLabel="ادامه ثبت"
         onConfirm={() => navigate("/candidates")}
       />
-    </div>
-  );
-}
-
-/** Two weeks of the evaluators' calendars: existing interviews, this candidate's stages, and overlaps. */
-function InterviewPlanner({ stages, busy, activeKey, onPick }: { stages: DraftStage[]; busy: Busy[]; activeKey?: string; onPick: (day: number) => void }) {
-  const { data } = useStore();
-  const [week, setWeek] = useState(0);
-  const evaluators = [...new Set(stages.flatMap((s) => s.evaluators))];
-  const start = startOfPersianWeek().getTime() + week * 7 * DAY;
-  const days = Array.from({ length: 14 }, (_, i) => start + i * DAY);
-  const today = startOfToday().getTime();
-  const active = stages.find((s) => s.key === activeKey) ?? stages[0];
-  const dayOf = (t?: number) => (t ? new Date(t).setHours(0, 0, 0, 0) : -1);
-  return (
-    <div className="mt-5 rounded-xl border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
-        <div className="flex items-center gap-2">
-          <Icon icon={Calendar1} size={17} className="text-brand" />
-          <p className="text-[13.5px] font-bold">تقویم مصاحبه‌ها</p>
-          <span className="text-[12px] text-muted-foreground">
-            {faMonthName(start)} {faNum(jalaliParts(start).year)}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon-sm" aria-label="دو هفته قبل" disabled={week <= 0} onClick={() => setWeek((w) => w - 2)}>
-            <Icon icon={ArrowRight2} size={15} />
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label="دو هفته بعد" onClick={() => setWeek((w) => w + 2)}>
-            <Icon icon={ArrowLeft2} size={15} />
-          </Button>
-        </div>
-      </div>
-      <p className="px-3.5 pt-2.5 text-[12px] leading-6 text-muted-foreground">
-        مصاحبه‌های دیگرِ ارزیاب‌های انتخاب‌شده خاکستری‌اند. روی هر روز بزنید تا تاریخ «<b className="text-foreground">{active ? STAGE_LABEL[active.type] : ""}</b>» همان روز شود.
-      </p>
-      <div className="grid grid-cols-7 gap-1 p-2.5 pt-2">
-        {["ش", "ی", "د", "س", "چ", "پ", "ج"].map((w) => (
-          <span key={w} className="pb-1 text-center text-[11.5px] text-muted-foreground">
-            {w}
-          </span>
-        ))}
-        {days.map((d) => {
-          const mine = stages.filter((s) => dayOf(s.date) === d);
-          const others = busy.filter((b) => b.day === d && evaluators.includes(b.userId));
-          const clash = mine.some((s) => others.some((b) => s.evaluators.includes(b.userId))) || mine.length > 1;
-          const past = d < today;
-          const fri = persianWeekIndex(new Date(d)) === 6;
-          return (
-            <Tooltip
-              key={d}
-              content={
-                others.length || mine.length ? (
-                  <span className="block leading-6">
-                    {mine.map((s) => (
-                      <span key={s.key} className="block font-bold">
-                        این متقاضی: {STAGE_LABEL[s.type]}
-                      </span>
-                    ))}
-                    {others.map((b, k) => (
-                      <span key={k} className="block">
-                        {data.employees.find((e) => e.id === b.userId)?.name}: {b.text}
-                      </span>
-                    ))}
-                  </span>
-                ) : null
-              }
-            >
-              <button
-                type="button"
-                disabled={past}
-                onClick={() => onPick(d)}
-                className={cn(
-                  "flex min-h-16 flex-col items-stretch gap-1 rounded-lg border p-1 text-start transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                  clash ? "border-warning bg-warning-subtle/60" : mine.length ? "border-brand/60 bg-brand-soft/40" : "border-transparent bg-muted/50 hover:border-border-strong",
-                  fri && !mine.length && "bg-transparent",
-                )}
-              >
-                <span className={cn("flex items-center justify-between text-[11.5px] font-bold", d === today && "text-brand", fri && "text-muted-foreground")}>
-                  {faNum(jalaliParts(d).day)}
-                  {clash && <Icon icon={Danger} size={12} variant="Bold" className="text-warning" />}
-                </span>
-                {mine.map((s) => (
-                  <span key={s.key} className="truncate rounded px-1 text-[10.5px] leading-4 font-medium text-white" style={{ background: STAGE_COLOR[s.type] }}>
-                    {STAGE_SHORT[s.type]}
-                  </span>
-                ))}
-                {others.slice(0, 2).map((b, k) => (
-                  <span key={k} className="truncate rounded bg-foreground/10 px-1 text-[10.5px] leading-4 text-foreground-alt">
-                    {data.employees.find((e) => e.id === b.userId)?.name.split(" ")[0]}
-                  </span>
-                ))}
-                {others.length > 2 && <span className="text-[10px] text-muted-foreground">{faNum(others.length - 2)}+</span>}
-              </button>
-            </Tooltip>
-          );
-        })}
-      </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-border px-3.5 py-2 text-[11.5px] text-muted-foreground">
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-brand" />
-          مراحل این متقاضی
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="size-2.5 rounded-sm bg-foreground/15" />
-          مصاحبه‌های دیگر ارزیاب
-        </span>
-        <span className="flex items-center gap-1.5">
-          <Icon icon={Danger} size={12} variant="Bold" className="text-warning" />
-          هم‌پوشانی
-        </span>
-      </div>
     </div>
   );
 }

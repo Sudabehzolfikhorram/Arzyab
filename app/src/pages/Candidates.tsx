@@ -1,4 +1,4 @@
-import { Add, ArrowLeft, CloseCircle, Danger, Lock, SearchNormal1, TickCircle, UserSearch, Judge } from "iconsax-react";
+import { Add, ArrowLeft, CloseCircle, Danger, Lock, SearchNormal1, TickCircle, UserSearch} from "iconsax-react";
 import { motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -63,7 +63,7 @@ export function CandidatesPage() {
     <div>
       <PageHeader
         title="متقاضیان"
-        description={can(me, "candidateCreate") ? "هر متقاضی، مسیر مصاحبه‌اش و اینکه الان نوبت کیست." : "متقاضیانی که در مصاحبه آن‌ها نقش دارید یا به تیم شما مربوط‌اند."}
+        description={can(me, "candidateCreate") ? "مسیر مصاحبه هر متقاضی و کسی که الان باید نتیجه را ثبت کند." : "متقاضیانی که در مصاحبه آن‌ها نقش دارید یا به تیم شما مربوط‌اند."}
         actions={
           can(me, "candidateCreate") && (
             <Button asChild variant="primary">
@@ -76,40 +76,22 @@ export function CandidatesPage() {
         }
       />
 
-      {/* where everyone is right now */}
-      <div className="mb-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {stageCounts.map((s) => {
-          const on = stage === s.key;
-          return (
-            <button
-              key={s.key}
-              type="button"
-              aria-pressed={on}
-              onClick={() => {
-                setStage(on ? "all" : s.key);
-                if (!on) setStatus("pending");
-              }}
-              className={cn(
-                "flex flex-col items-start gap-1 rounded-xl border bg-card px-3 py-2.5 text-start shadow-2xs transition-[border-color,box-shadow,background-color] hover:border-border-strong focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
-                on ? "border-transparent ring-2" : "border-border",
-              )}
-              style={on ? { boxShadow: `0 0 0 2px ${s.color}`, background: `color-mix(in oklab, ${s.color} 6%, var(--card))` } : undefined}
-            >
-              <span className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
-                <span className="size-2 rounded-full" style={{ background: s.color }} />
-                {s.label}
-              </span>
-              <span className="num text-[20px] font-bold leading-6">{faNum(s.n)}</span>
-            </button>
-          );
-        })}
-      </div>
-
       <div className="mb-4 flex flex-wrap items-center gap-2.5">
         <div className="w-full sm:w-72">
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام، کد ملی یا تلفن" aria-label="جستجوی متقاضی" start={<Icon icon={SearchNormal1} size={18} />} />
         </div>
-        <div className="w-60">
+        <div className="w-full sm:w-52">
+          <Select
+            aria-label="مرحله فعلی"
+            value={stage}
+            onValueChange={(v) => {
+              setStage(v as StageFilter);
+              if (v !== "all") setStatus("pending");
+            }}
+            options={[{ value: "all", label: "همه مراحل" }, ...stageCounts.map((x) => ({ value: x.key, label: x.key === "decision" ? "منتظر تصمیم نهایی" : `در ${x.label}`, hint: faNum(x.n) }))]}
+          />
+        </div>
+        <div className="w-full sm:w-60">
           <Select aria-label="موقعیت شغلی" value={pos} onValueChange={setPos} options={[{ value: "all", label: "همه موقعیت‌ها" }, ...data.positions.map((p) => ({ value: p.id, label: positionLabel(p.id) }))]} />
         </div>
         <Segmented
@@ -163,8 +145,8 @@ export function CandidatesPage() {
                 <tr className="border-b border-border bg-muted/50 text-[12.5px] text-muted-foreground">
                   <th className="px-5 py-2.5 text-start font-medium">متقاضی</th>
                   <th className="px-3 py-2.5 text-start font-medium">مسیر مصاحبه</th>
-                  <th className="px-3 py-2.5 text-start font-medium">الان نوبت</th>
-                  <th className="px-3 py-2.5 text-start font-medium">نتیجه</th>
+                  <th className="px-3 py-2.5 text-start font-medium">در انتظار</th>
+                  <th className="px-3 py-2.5 text-start font-medium">وضعیت</th>
                   <th className="w-12" />
                 </tr>
               </thead>
@@ -209,7 +191,7 @@ export function CandidatesPage() {
                       </div>
                     </td>
                     <td className="px-3 py-3.5">
-                      <span className="flex size-7 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow-sm transition-[opacity,transform] group-hover:-translate-x-0.5 group-hover:opacity-100 dark:text-[#0c0d10]">
+                      <span className="flex size-7 items-center justify-center rounded-full bg-primary text-primary-foreground opacity-0 shadow-sm transition-[opacity,transform] group-hover:-translate-x-0.5 group-hover:opacity-100">
                         <Icon icon={ArrowLeft} size={15} />
                       </span>
                     </td>
@@ -220,7 +202,7 @@ export function CandidatesPage() {
           </div>
         )}
       </Card>
-      {list.length > 0 && <p className="mt-3 text-[12.5px] text-muted-foreground">{faNum(list.length)} متقاضی. روی هر مرحله نگه دارید تا تاریخ و وضعیتش را ببینید.</p>}
+      {list.length > 0 && <p className="mt-3 text-[12.5px] text-muted-foreground">{faNum(list.length)} متقاضی. نشانگر را روی هر مرحله نگه دارید تا تاریخ و وضعیتش را ببینید.</p>}
     </div>
   );
 }
@@ -277,34 +259,44 @@ export function StagePath({ c, compact }: { c: Candidate; compact?: boolean }) {
   );
 }
 
+/** Who has to act next, in plain words. */
 function NowWith({ c }: { c: Candidate }) {
   const { data } = useStore();
-  if (c.decision !== "pending") return <span className="text-[12.5px] text-muted-foreground">پایان فرایند · {faNum(processDays(c))} روز</span>;
-  const i = currentStageIndex(c);
-  if (i < 0)
+  if (c.decision !== "pending")
     return (
-      <span className="flex items-center gap-2 font-medium">
-        <span className="flex size-7 items-center justify-center rounded-full bg-foreground text-background">
-          <Icon icon={Judge} size={14} variant="Bold" />
-        </span>
-        <span>
-          <span className="block text-[13px]">تصمیم نهایی</span>
-          <span className="block text-[12px] font-normal text-muted-foreground">همه مراحل ثبت شده</span>
+      <span className="block text-[12.5px] text-muted-foreground">
+        <span className="block font-medium text-foreground-alt">فرایند تمام شد</span>
+        {faNum(processDays(c))} روز از ثبت تا تصمیم نهایی
+      </span>
+    );
+  const i = currentStageIndex(c);
+  if (i < 0) {
+    const ceo = data.employees.find((e) => e.roles.includes("ceo"));
+    return (
+      <span className="flex items-center gap-2.5">
+        <Avatar name={ceo?.name ?? "مدیرعامل"} size={30} />
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-medium">تصمیم نهایی با {ceo?.name ?? "مدیرعامل"}</span>
+          <span className="block text-[12px] text-muted-foreground">همه مصاحبه‌ها ثبت شده‌اند</span>
         </span>
       </span>
     );
+  }
   const s = c.stages[i];
   const st = stageStatus(c, i);
   const people = s.submissions.filter((x) => !x.submittedAt).map((x) => data.employees.find((e) => e.id === x.userId)?.name ?? "");
   const due = stageDueAt(c, i, data.system.submitWindowDays);
   const d = due ? dueLabel(due) : null;
+  const interviewed = s.interviewDate <= Date.now();
   return (
-    <span className="flex items-center gap-2">
-      <AvatarStack names={people} size={28} max={2} />
+    <span className="flex items-center gap-2.5">
+      <AvatarStack names={people} size={30} max={2} />
       <span className="min-w-0">
-        <span className="block truncate text-[13px] font-medium">{people.join("، ")}</span>
+        <span className="block truncate text-[13px] font-medium">
+          {interviewed ? "ثبت نتیجه" : "مصاحبه"} {STAGE_SHORT[s.type]} با {people.join(" و ")}
+        </span>
         <span className={cn("block text-[12px]", st === "late" ? "font-medium text-destructive-text" : "text-muted-foreground")}>
-          {STAGE_SHORT[s.type]} · {st === "late" && d ? d.text : `مصاحبه ${faDayMonth(s.interviewDate)}`}
+          {st === "late" && d ? `${d.text} در ثبت نتیجه` : interviewed && d ? d.text : `تاریخ مصاحبه ${faDayMonth(s.interviewDate)}`}
         </span>
       </span>
     </span>

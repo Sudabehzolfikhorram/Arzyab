@@ -7,7 +7,7 @@ import { LevelText } from "@/components/domain";
 import { TeamMark, teamVisual } from "@/components/team-visual";
 import { Checkbox, PeoplePicker, Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
-import { Dialog, DialogClose, Sheet, Tooltip } from "@/components/ui/overlays";
+import { Dialog, DialogClose, Select, Sheet, Tooltip } from "@/components/ui/overlays";
 import { Avatar, AvatarStack, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can, visibleTeams } from "@/data/logic";
 import { COLLAB, levelFa } from "@/data/meta";
@@ -20,7 +20,7 @@ const ease = [0.22, 1, 0.36, 1] as const;
 const tenureYears = (list: Employee[]) => (list.length ? list.reduce((a, e) => a + daysBetween(e.startDate, Date.now()), 0) / list.length / 365 : 0);
 const membersOf = (all: Employee[], t: Team) => all.filter((e) => e.teamIds.includes(t.id) && e.status !== "ended");
 
-/** One page for every team: circles on top switch teams; the CEO and HR also get an all-teams overview. */
+/** One page for every team: a team filter on top; the CEO and HR also get an all-teams overview. */
 export function TeamsPage() {
   const { id } = useParams();
   const { data } = useStore();
@@ -47,23 +47,21 @@ export function TeamsPage() {
         }
       />
 
-      {/* team switcher */}
-      <div className="-mx-1 mb-6 overflow-x-auto px-1 pb-1">
-        <div className="flex min-w-max gap-2" role="tablist" aria-label="انتخاب تیم">
-          {isOrg && (
-            <TeamTab active={!current} onClick={() => navigate("/teams")} label="همه تیم‌ها" sub={`${faNum(teams.length)} تیم`}>
-              <span className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
-                <Icon icon={Element3} size={24} variant="Bulk" />
-              </span>
-            </TeamTab>
-          )}
-          {teams.map((t) => (
-            <TeamTab key={t.id} active={current?.id === t.id} onClick={() => navigate(`/teams/${t.id}`)} label={t.name} sub={`${faNum(membersOf(data.employees, t).length)} نفر`} dim={!t.active}>
-              <TeamMark team={t} size={56} muted={!t.active} />
-            </TeamTab>
-          ))}
+      {/* team filter */}
+      {(isOrg || teams.length > 1) && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <Select
+            aria-label="انتخاب تیم"
+            className="h-10 w-full sm:w-72"
+            value={current?.id ?? "all"}
+            onValueChange={(v) => navigate(v === "all" ? "/teams" : `/teams/${v}`)}
+            options={[
+              ...(isOrg ? [{ value: "all", label: "همه تیم‌ها", hint: `${faNum(teams.length)} تیم` }] : []),
+              ...teams.map((t) => ({ value: t.id, label: t.active ? `تیم ${t.name}` : `تیم ${t.name} (غیرفعال)`, hint: `${faNum(membersOf(data.employees, t).length)} نفر` })),
+            ]}
+          />
         </div>
-      </div>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={current?.id ?? "all"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
@@ -72,28 +70,6 @@ export function TeamsPage() {
       </AnimatePresence>
       {editing !== undefined && <TeamDialog team={editing} onClose={() => setEditing(undefined)} />}
     </div>
-  );
-}
-
-function TeamTab({ active, onClick, label, sub, children, dim }: { active: boolean; onClick: () => void; label: string; sub: string; children: React.ReactNode; dim?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onClick}
-      className={cn(
-        "group relative flex w-28 flex-col items-center gap-2 rounded-2xl px-2 pt-3 pb-2.5 text-center transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
-        active && "bg-card shadow-xs ring-1 ring-border",
-        dim && "opacity-60",
-      )}
-    >
-      <span className={cn("rounded-full p-[3px] transition-shadow", active ? "ring-2 ring-brand" : "ring-2 ring-transparent group-hover:ring-border-strong")}>{children}</span>
-      <span className="w-full">
-        <span className={cn("block truncate text-[13px] font-bold", active ? "text-foreground" : "text-foreground-alt")}>{label}</span>
-        <span className="block text-[11.5px] text-muted-foreground">{sub}</span>
-      </span>
-    </button>
   );
 }
 
