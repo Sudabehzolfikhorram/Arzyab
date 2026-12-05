@@ -265,7 +265,7 @@ export function KpiCard({
         )}
       </div>
       <p className="num mt-2 text-[28px] font-bold leading-none tracking-tight">{value}</p>
-      {sub && <div className="mt-2.5 text-[12.5px] leading-5 text-muted-foreground">{sub}</div>}
+      {sub && <div className="mt-2.5 truncate text-[12.5px] leading-5 text-muted-foreground" title={typeof sub === "string" ? sub : undefined}>{sub}</div>}
       {children}
     </>
   );

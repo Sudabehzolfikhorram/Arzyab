@@ -5,6 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { CandidateStatusBadge } from "@/components/domain";
 import { Segmented } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
+import { TablePagination, usePagination } from "@/components/ui/pagination";
 import { Select, Tooltip } from "@/components/ui/overlays";
 import { Avatar, AvatarStack, Button, Card, EmptyState, Input, PageHeader } from "@/components/ui/primitives";
 import { can, candidateName, currentStageIndex, processDays, rejectedStages, stageDueAt, stageStatus, stageSubmittedAt, visibleCandidates, STAGE_STATUS_LABEL } from "@/data/logic";
@@ -52,6 +53,7 @@ export function CandidatesPage() {
     });
     return out.sort((a, b) => (sort === "days" ? processDays(b) - processDays(a) : sort === "name" ? candidateName(a).localeCompare(candidateName(b), "fa") : b.createdAt - a.createdAt));
   }, [all, q, pos, status, stage, sort]);
+  const pg = usePagination(list, "candidates", `${q}|${pos}|${status}|${stage}|${sort}`);
   const counts = { all: all.length, pending: all.filter((c) => c.decision === "pending").length, accepted: all.filter((c) => c.decision === "accepted").length, rejected: all.filter((c) => c.decision === "rejected").length };
   const pending = all.filter((c) => c.decision === "pending");
   const stageCounts: { key: StageFilter; label: string; color: string; n: number }[] = [
@@ -151,7 +153,7 @@ export function CandidatesPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {list.map((c, i) => (
+                {pg.items.map((c, i) => (
                   <motion.tr
                     key={c.id}
                     initial={{ opacity: 0 }}
@@ -201,8 +203,9 @@ export function CandidatesPage() {
             </table>
           </div>
         )}
+        <TablePagination p={pg} unit="متقاضی" />
       </Card>
-      {list.length > 0 && <p className="mt-3 text-[12.5px] text-muted-foreground">{faNum(list.length)} متقاضی. نشانگر را روی هر مرحله نگه دارید تا تاریخ و وضعیتش را ببینید.</p>}
+      {list.length > 0 && <p className="mt-3 text-[12.5px] text-muted-foreground">نشانگر را روی هر مرحله نگه دارید تا تاریخ و وضعیتش را ببینید.</p>}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { TeamMark } from "@/components/team-visual";
 import { InfoTip, RangeSlider, Segmented } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
+import { TablePagination, usePagination } from "@/components/ui/pagination";
 import { ConfirmDialog, Dialog, Select, Tooltip } from "@/components/ui/overlays";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can } from "@/data/logic";
@@ -15,9 +16,8 @@ import { faDate, faNum } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
-import { ToolLogo } from "@/components/tool-logo";
+import { hasToolLogo, ToolLogo } from "@/components/tool-logo";
 
-const SECTION_TONE = ["var(--brand)", "color-mix(in oklab, var(--brand) 55%, var(--card))", "color-mix(in oklab, var(--brand) 28%, var(--card))"];
 
 function useFormUsage() {
   const { data } = useStore();
@@ -61,6 +61,7 @@ export function FormsPage() {
     const u = usage(f.id);
     return { f, team, positions: u.positions.length, weight: f.criteria.reduce((s, c) => s + c.weight, 0) };
   });
+  const pg = usePagination(rows, "forms", filter);
   return (
     <div>
       <PageHeader
@@ -122,7 +123,7 @@ export function FormsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {rows.map(({ f, team, positions, weight }) => (
+                {pg.items.map(({ f, team, positions, weight }) => (
                   <tr key={f.id} className="group relative transition-colors hover:bg-muted/40">
                     <td className="px-5 py-3">
                       <div className="flex items-center gap-3">
@@ -146,13 +147,14 @@ export function FormsPage() {
               </tbody>
             </table>
           </div>
+          <TablePagination p={pg} unit="فرم" />
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {rows.map(({ f, team, positions, weight }, i) => (
             <motion.div key={f.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
               <Card className="group relative flex h-full flex-col text-start transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md">
-                <div className="flex items-start gap-3 p-5">
+                <div className="flex items-start gap-3 p-5 pb-4">
                   <FormMark team={team} size={40} />
                   <div className="min-w-0 flex-1">
                     <h2 className="text-[15.5px] font-bold leading-7">
@@ -166,19 +168,32 @@ export function FormsPage() {
                   </div>
                   {f.status === "draft" && <Badge tone="warning">پیش‌نویس</Badge>}
                 </div>
-                <dl className="mx-5 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
-                  {[
-                    ["معیار", faNum(f.criteria.length)],
-                    ["مجموع وزن", faNum(weight)],
-                    ["موقعیت", faNum(positions)],
-                  ].map(([k, v], j) => (
-                    <div key={k} className={cn("px-4", j > 0 && "border-s border-border")}>
-                      <dt className="text-[11.5px] text-muted-foreground">{k}</dt>
-                      <dd className="mt-0.5 text-[16px] font-bold tabular-nums">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-                <p className="mt-auto border-t border-border px-5 py-3 text-[12px] text-muted-foreground">به‌روزرسانی {faDate(f.updatedAt)}</p>
+                <div className="px-5 pb-5">
+                  <p className="mb-2 text-[11.5px] font-medium text-muted-foreground">چه چیزی سنجیده می‌شود</p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {f.criteria.slice(0, 5).map((cr) => (
+                      <li key={cr.id} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card ps-1 pe-2.5 text-[12px] font-medium">
+                        <ToolLogo name={cr.title} size={14} className="border-0" />
+                        {!hasToolLogo(cr.title) && <span className="ms-1.5 size-1.5 shrink-0 rounded-full bg-brand/60" />}
+                        <span className="truncate">{cr.title}</span>
+                      </li>
+                    ))}
+                    {f.criteria.length > 5 && <li className="inline-flex h-7 items-center rounded-lg bg-muted px-2.5 text-[12px] font-medium text-muted-foreground">+{faNum(f.criteria.length - 5)}</li>}
+                    {!f.criteria.length && <li className="text-[12.5px] text-muted-foreground">هنوز معیاری ندارد.</li>}
+                  </ul>
+                </div>
+                <div className="mt-auto flex items-center gap-4 border-t border-border px-5 py-3 text-[12px] text-muted-foreground">
+                  <span>
+                    <b className="font-bold text-foreground tabular-nums">{faNum(f.criteria.length)}</b> معیار
+                  </span>
+                  <span>
+                    <b className="font-bold text-foreground tabular-nums">{faNum(weight)}</b> وزن کل
+                  </span>
+                  <span>
+                    <b className="font-bold text-foreground tabular-nums">{faNum(positions)}</b> موقعیت
+                  </span>
+                  <span className="ms-auto">{faDate(f.updatedAt)}</span>
+                </div>
               </Card>
             </motion.div>
           ))}
@@ -484,30 +499,7 @@ export function FormBuilderPage() {
                 <p className="text-[20px] font-bold tabular-nums">{faNum(totalWeight)}</p>
               </div>
             </div>
-            <div className="px-5 pt-4">
-              <p className="mb-2 text-[12.5px] font-medium">سهم هر بخش از نمره</p>
-              <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
-                {FORM_SECTIONS.map((t, si) => {
-                  const w = f.criteria.filter((c) => c.section === si).reduce((s, c) => s + c.weight, 0);
-                  return <motion.span key={t} animate={{ width: `${totalWeight ? (w / totalWeight) * 100 : 0}%` }} transition={{ type: "spring", stiffness: 200, damping: 30 }} style={{ background: SECTION_TONE[si] }} />;
-                })}
-              </div>
-              <ul className="mt-3 space-y-1.5">
-                {FORM_SECTIONS.map((t, si) => {
-                  const list = f.criteria.filter((c) => c.section === si);
-                  const w = list.reduce((s, c) => s + c.weight, 0);
-                  return (
-                    <li key={t} className="flex items-center gap-2 text-[12.5px]">
-                      <span className="size-2 shrink-0 rounded-full" style={{ background: SECTION_TONE[si] }} />
-                      <span className="min-w-0 flex-1 truncate">{t}</span>
-                      <span className="text-muted-foreground tabular-nums">{faNum(list.length)} معیار</span>
-                      <span className="w-9 text-end font-medium tabular-nums">{totalWeight ? faNum(Math.round((w / totalWeight) * 100)) : "۰"}٪</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-            <dl className="mx-5 mt-4 space-y-2 border-t border-border pt-4 text-[12.5px]">
+            <dl className="mx-5 mt-4 space-y-2 text-[12.5px]">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted-foreground">سطح هدف</dt>
                 <dd className="font-medium">{levelLabel(f.level)}</dd>

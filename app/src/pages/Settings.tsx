@@ -1,4 +1,4 @@
-import { Add, Lock, Moon, Monitor, Refresh, Sun1, Trash, InfoCircle, Notification, Setting2, Profile, Brush2 } from "iconsax-react";
+import { Add, Lock, Moon, Monitor, Refresh, Sun1, Trash,  Notification, Setting2,  Brush2 } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -8,13 +8,13 @@ import { Icon } from "@/components/ui/icon";
 import { ConfirmDialog, Dialog, DialogClose } from "@/components/ui/overlays";
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, Stat } from "@/components/ui/primitives";
 import { can } from "@/data/logic";
-import { ROLE_LABEL, TECH_THRESHOLDS } from "@/data/meta";
+import { ROLE_LABEL} from "@/data/meta";
 import type { ReminderSettings } from "@/data/types";
 import { faNum, toLatinDigits } from "@/lib/fa";
 import { useMe, useStore, type Theme } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-type TabId = "profile" | "reminders" | "appearance" | "admin" | "about";
+type TabId = "profile" | "reminders" | "appearance" | "admin";
 
 const EVENTS: { id: string; label: string; locked?: boolean }[] = [
   { id: "stageOpened", label: "مرحله برای من باز شد" },
@@ -36,7 +36,6 @@ export function SettingsPage() {
     { value: "reminders", label: "یادآوری‌ها" },
     { value: "appearance", label: "ظاهر" },
     ...(isAdmin ? [{ value: "admin" as TabId, label: "مدیریت" }] : []),
-    { value: "about", label: "درباره این نسخه" },
   ];
   return (
     <div>
@@ -50,7 +49,6 @@ export function SettingsPage() {
           {tab === "reminders" && <RemindersTab />}
           {tab === "appearance" && <AppearanceTab />}
           {tab === "admin" && isAdmin && <AdminTab />}
-          {tab === "about" && <AboutTab />}
         </motion.div>
       </AnimatePresence>
     </div>
@@ -329,44 +327,6 @@ function AdminTab() {
           toast.success("داده‌های نمونه برگشت.");
         }}
       />
-    </div>
-  );
-}
-
-function AboutTab() {
-  const items = [
-    { n: "۱۴.۱", t: "مصاحبه مدیرعامل و تصمیم نهایی دو چیز جدا هستند.", d: "اگر مدیرعامل در مصاحبه «رد» ثبت کند، سامانه می‌پرسد که تصمیم نهایی هم «رد» ثبت شود یا نه." },
-    { n: "۱۴.۲", t: "خلاصه یک‌جمله‌ای در همه فرم‌ها اجباری است.", d: `حداکثر ${faNum(140)} نویسه.` },
-    { n: "۱۴.۳", t: "در مراحل چندنفره، همه ارزیاب‌ها باید ثبت کنند.", d: "مرحله وقتی «ثبت‌شده» می‌شود که آخرین ارزیاب هم نتیجه را ثبت کند." },
-    { n: "۱۴.۴", t: `آستانه امتیاز فنی ${faNum(TECH_THRESHOLDS.approve)} و ${faNum(TECH_THRESHOLDS.training)} است.`, d: `${faNum(TECH_THRESHOLDS.approve)} و بالاتر تأیید، بین ${faNum(TECH_THRESHOLDS.training)} و ${faNum(TECH_THRESHOLDS.approve - 1)} نیاز به آموزش، کمتر از ${faNum(TECH_THRESHOLDS.training)} رد.` },
-    { n: "۱۴.۵", t: "فرم سرپرست تیم و مدیرعامل ساده است.", d: "نتیجه سه‌حالته، یادداشت و خلاصه." },
-    { n: "۱۴.۶", t: "ساخت فرم ارزیابی با مدیرعامل، منابع انسانی و سرپرست‌های فنی است.", d: "" },
-    { n: "۱۴.۷", t: "مهلت ثبت مصاحبه ۵ روز کاری از باز شدن مرحله است.", d: "در این نسخه فقط جمعه‌ها از شمارش حذف می‌شوند. تعطیلات رسمی بعد از اتصال به تقویم رسمی اضافه می‌شود." },
-    { n: "۱۴.۹", t: "«پایان همکاری» سابقه همکار را حذف نمی‌کند.", d: "" },
-    { n: "۱۴.۱۰", t: "زیرگروه‌ها برای پشتیبانی از چند سرپرست فنی در یک تیم اضافه شده‌اند.", d: "" },
-  ];
-  return (
-    <div className="space-y-5">
-      <Card>
-        <CardHeader title="پیش‌فرض‌های طراحی" icon={<Icon icon={InfoCircle} size={18} />} description="این موارد در سند طراحی به‌عنوان پیش‌فرض آمده‌اند و در این نسخه پیاده شده‌اند." />
-        <ul className="divide-y divide-border border-t border-border">
-          {items.map((x) => (
-            <li key={x.n} className="flex gap-3 px-5 py-3">
-              <span className="mt-0.5 shrink-0 rounded-md bg-muted px-1.5 text-[12px] font-medium leading-6 text-muted-foreground">{x.n}</span>
-              <div>
-                <p className="text-[14px] font-medium">{x.t}</p>
-                {x.d && <p className="text-[12.5px] leading-6 text-muted-foreground">{x.d}</p>}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </Card>
-      <Card className="flex items-start gap-3 p-5">
-        <Icon icon={Profile} size={20} className="mt-0.5 text-muted-foreground" />
-        <p className="text-[13px] leading-7 text-muted-foreground">
-          این یک نسخه نمایشی است. داده‌ها فقط در همین مرورگر ذخیره می‌شوند و فایل‌ها بارگذاری واقعی نمی‌شوند. برای دیدن نقش‌های مختلف، از منوی حساب کاربری بین حساب‌های نمونه جابه‌جا شوید.
-        </p>
-      </Card>
     </div>
   );
 }

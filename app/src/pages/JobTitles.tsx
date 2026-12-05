@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { TeamMark } from "@/components/team-visual";
 import { Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
+import { TablePagination, usePagination } from "@/components/ui/pagination";
 import { ConfirmDialog, Dialog, DialogClose, Select, Tooltip } from "@/components/ui/overlays";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can } from "@/data/logic";
@@ -147,6 +148,7 @@ export function JobTitlesPage() {
       (status === "all" || (status === "active" ? j.active : !j.active)),
   );
 
+  const pg = usePagination(list, "job-titles", `${query}|${team}|${status}`);
   return (
     <div>
       <PageHeader
@@ -194,7 +196,7 @@ export function JobTitlesPage() {
           <EmptyState icon={<Icon icon={Briefcase} size={26} variant="Bulk" />} title="عنوانی پیدا نشد" description={query ? "عبارت دیگری را جستجو کنید یا فیلتر تیم را بردارید." : undefined} />
         ) : (
           <ul className="divide-y divide-border">
-            {list.map((j, i) => {
+            {pg.items.map((j, i) => {
               const u = usageOf(data, j.id);
               const open = u.positions.filter((p) => p.open).length;
               return (
@@ -252,6 +254,7 @@ export function JobTitlesPage() {
             })}
           </ul>
         )}
+        <TablePagination p={pg} unit="عنوان" />
       </Card>
       {adding && <AddJobTitleDialog onClose={() => setAdding(false)} />}
     </div>

@@ -1,33 +1,78 @@
-import { Add, ArrowLeft, Briefcase, Edit2, Location, DocumentText } from "iconsax-react";
+import { Add, ArrowLeft, Briefcase, Edit2, Element3, Location, DocumentText, RowVertical, SearchNormal1 } from "iconsax-react";
 import { motion } from "motion/react";
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
+import { TablePagination, usePagination } from "@/components/ui/pagination";
 import { Dialog, DialogClose, Select, Tooltip } from "@/components/ui/overlays";
-import { Avatar, Badge, Button, Card, EmptyState, Field, PageHeader, Textarea } from "@/components/ui/primitives";
+import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { TeamMark } from "@/components/team-visual";
-import { can, candidateName, currentStageIndex } from "@/data/logic";
-import { COLLAB, LEVELS, STAGE_COLOR, STAGE_SHORT, levelFa } from "@/data/meta";
-import type { CollabType, Level, Position, StageType } from "@/data/types";
+import { can} from "@/data/logic";
+import { COLLAB, LEVELS,   levelFa } from "@/data/meta";
+import type { CollabType, Level, Position } from "@/data/types";
 import { faNum } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
+type ViewMode = "cards" | "table";
+const VIEW_KEY = "arzyab.positions.view";
+
+function usePositionStats(p: Position) {
+  const { data } = useStore();
+  const cands = data.candidates.filter((c) => c.positionId === p.id);
+  return {
+    job: data.jobTitles.find((j) => j.id === p.jobTitleId),
+    team: data.teams.find((t) => t.id === p.teamId),
+    form: data.forms.find((f) => f.id === p.formId),
+    total: cands.length,
+    pending: cands.filter((c) => c.decision === "pending").length,
+    accepted: cands.filter((c) => c.decision === "accepted").length,
+  };
+}
+
 export function PositionsPage() {
   const { data, actions } = useStore();
   const me = useMe();
+  const navigate = useNavigate();
   const canEdit = can(me, "positionsEdit");
-  const [filter, setFilter] = useState<"open" | "closed" | "all">("open");
-  const [teamId, setTeamId] = useState<string>("all");
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState<"open" | "closed" | "all">("open");
+  const [teamId, setTeamId] = useState("all");
+  const [level, setLevel] = useState("all");
+  const [view, setViewState] = useState<ViewMode>(() => {
+    try {
+      return localStorage.getItem(VIEW_KEY) === "table" ? "table" : "cards";
+    } catch {
+      return "cards";
+    }
+  });
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    try {
+      localStorage.setItem(VIEW_KEY, v);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  };
   const [editing, setEditing] = useState<Position | null | undefined>(undefined);
-  const byStatus = data.positions.filter((p) => (filter === "all" ? true : filter === "open" ? p.open : !p.open));
-  const list = byStatus.filter((p) => teamId === "all" || p.teamId === teamId);
+  const query = q.trim();
+  const list = data.positions
+    .filter((p) => (status === "all" ? true : status === "open" ? p.open : !p.open))
+    .filter((p) => teamId === "all" || p.teamId === teamId)
+    .filter((p) => level === "all" || p.level === level)
+    .filter((p) => !query || (data.jobTitles.find((j) => j.id === p.jobTitleId)?.title ?? "").toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => Number(b.open) - Number(a.open));
   const teams = data.teams.filter((t) => data.positions.some((p) => p.teamId === t.id));
-  const groups = teams.map((t) => ({ team: t, items: list.filter((p) => p.teamId === t.id) })).filter((g) => g.items.length);
   const openCount = data.positions.filter((p) => p.open).length;
   const activeCands = data.candidates.filter((c) => c.decision === "pending").length;
+  const pg = usePagination(list, "positions", `${query}|${status}|${teamId}|${level}`);
+  const toggle = (p: Position, v: boolean) => {
+    actions.savePosition({ ...p, open: v });
+    toast.success(v ? "موقعیت باز شد." : "موقعیت بسته شد. متقاضیان فعلی ادامه می‌دهند.");
+  };
+  const filtered = !!(query || teamId !== "all" || level !== "all" || status !== "open");
 
   return (
     <div>
@@ -43,105 +88,178 @@ export function PositionsPage() {
           )
         }
       />
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="-mx-1 flex min-w-0 gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="دسته‌بندی بر اساس تیم">
-          {[{ id: "all", name: "همه تیم‌ها" }, ...teams].map((t) => {
-            const active = teamId === t.id;
-            const n = byStatus.filter((p) => t.id === "all" || p.teamId === t.id).length;
-            return (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTeamId(t.id)}
-                className={cn(
-                  "flex h-9 shrink-0 items-center gap-2 rounded-full border ps-1.5 pe-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
-                  t.id === "all" && "ps-3",
-                  active ? "border-foreground/15 bg-card text-foreground shadow-xs" : "border-transparent text-muted-foreground hover:bg-card/70 hover:text-foreground",
-                )}
-              >
-                {t.id !== "all" && <TeamMark team={t} size={24} muted={!active} />}
-                {t.name}
-                <span className="text-[12px] text-muted-foreground tabular-nums">{faNum(n)}</span>
-              </button>
-            );
-          })}
+      <div className="mb-5 flex flex-wrap items-center gap-2">
+        <div className="w-full sm:w-64">
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام موقعیت" aria-label="جستجوی نام موقعیت" start={<Icon icon={SearchNormal1} size={18} />} />
         </div>
+        <Select
+          aria-label="تیم"
+          className="w-[calc(50%-4px)] sm:w-44"
+          value={teamId}
+          onValueChange={setTeamId}
+          options={[{ value: "all", label: "همه تیم‌ها" }, ...teams.map((t) => ({ value: t.id, label: `تیم ${t.name}`, hint: faNum(data.positions.filter((p) => p.teamId === t.id).length) }))]}
+        />
+        <Select
+          aria-label="سطح"
+          className="w-[calc(50%-4px)] sm:w-40"
+          value={level}
+          onValueChange={setLevel}
+          options={[{ value: "all", label: "همه سطوح" }, ...LEVELS.map((l) => ({ value: l.id, label: l.fa }))]}
+        />
+        <Select
+          aria-label="وضعیت"
+          className="w-[calc(50%-4px)] sm:w-36"
+          value={status}
+          onValueChange={(v) => setStatus(v as typeof status)}
+          options={[
+            { value: "open", label: "موقعیت‌های باز", hint: faNum(openCount) },
+            { value: "closed", label: "موقعیت‌های بسته", hint: faNum(data.positions.length - openCount) },
+            { value: "all", label: "همه موقعیت‌ها" },
+          ]}
+        />
+        {filtered && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setQ("");
+              setTeamId("all");
+              setLevel("all");
+              setStatus("open");
+            }}
+          >
+            پاک کردن فیلترها
+          </Button>
+        )}
         <Segmented
           size="sm"
-          className="w-auto"
-          aria-label="وضعیت موقعیت"
-          value={filter}
-          onChange={setFilter}
+          className="ms-auto w-auto"
+          aria-label="نوع نمایش"
+          value={view}
+          onChange={setView}
           options={[
-            { value: "open", label: "باز" },
-            { value: "closed", label: "بسته" },
-            { value: "all", label: "همه" },
+            { value: "cards", label: "کارت", icon: <Icon icon={Element3} size={15} /> },
+            { value: "table", label: "جدول", icon: <Icon icon={RowVertical} size={15} /> },
           ]}
         />
       </div>
-      {groups.length === 0 ? (
+      {list.length === 0 ? (
         <Card>
-          <EmptyState icon={<Icon icon={Briefcase} size={26} variant="Bulk" />} title={filter === "closed" ? "موقعیت بسته‌ای نیست" : "موقعیت بازی نیست"} description={canEdit ? "یک موقعیت جدید باز کنید تا بتوانید برایش متقاضی ثبت کنید." : undefined} />
+          <EmptyState
+            icon={<Icon icon={Briefcase} size={26} variant="Bulk" />}
+            title={filtered ? "موقعیتی با این فیلترها پیدا نشد" : "موقعیت بازی نیست"}
+            description={filtered ? "فیلترها را تغییر دهید یا پاک کنید." : canEdit ? "یک موقعیت جدید باز کنید تا بتوانید برایش متقاضی ثبت کنید." : undefined}
+          />
+        </Card>
+      ) : view === "table" ? (
+        <Card className="overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-[13.5px]">
+              <thead>
+                <tr className="border-b border-border bg-muted/50 text-[12.5px] text-muted-foreground">
+                  <th className="px-5 py-2.5 text-start font-medium">موقعیت</th>
+                  <th className="px-3 py-2.5 text-start font-medium">سطح</th>
+                  <th className="px-3 py-2.5 text-start font-medium">همکاری</th>
+                  <th className="px-3 py-2.5 text-start font-medium">در جریان</th>
+                  <th className="px-3 py-2.5 text-start font-medium">کل · پذیرفته</th>
+                  <th className="px-3 py-2.5 text-start font-medium">فرم ارزیابی</th>
+                  <th className="px-3 py-2.5 text-start font-medium">وضعیت</th>
+                  {canEdit && <th className="w-12" />}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {pg.items.map((p) => (
+                  <PositionRow key={p.id} p={p} canEdit={canEdit} onOpen={() => navigate(`/candidates?position=${p.id}`)} onEdit={() => setEditing(p)} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <TablePagination p={pg} unit="موقعیت" />
         </Card>
       ) : (
-        <div className="space-y-8">
-          {groups.map(({ team, items }) => (
-            <section key={team.id} aria-labelledby={`pos-team-${team.id}`}>
-              <div className="mb-3 flex items-center gap-2.5">
-                <TeamMark team={team} size={30} />
-                <h2 id={`pos-team-${team.id}`} className="text-[15px] font-bold">
-                  تیم {team.name}
-                </h2>
-                <span className="text-[13px] text-muted-foreground">{faNum(items.length)} موقعیت</span>
-              </div>
-              <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
-                {items.map((p, i) => (
-                  <PositionCard key={p.id} p={p} i={i} canEdit={canEdit} onEdit={() => setEditing(p)} onToggle={(v) => {
-                    actions.savePosition({ ...p, open: v });
-                    toast.success(v ? "موقعیت باز شد." : "موقعیت بسته شد. متقاضیان فعلی ادامه می‌دهند.");
-                  }} />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
+        <>
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            {pg.items.map((p, i) => (
+              <PositionCard key={p.id} p={p} i={i} canEdit={canEdit} onEdit={() => setEditing(p)} onToggle={(v) => toggle(p, v)} />
+            ))}
+          </div>
+          {list.length > 10 && (
+            <Card className="mt-4 overflow-hidden">
+              <TablePagination p={pg} unit="موقعیت" className="border-t-0" />
+            </Card>
+          )}
+        </>
       )}
       {editing !== undefined && <PositionDialog position={editing} onClose={() => setEditing(undefined)} />}
     </div>
   );
 }
 
-function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: number; canEdit: boolean; onEdit: () => void; onToggle: (v: boolean) => void }) {
-  const { data } = useStore();
-  const job = data.jobTitles.find((j) => j.id === p.jobTitleId);
-  const form = data.forms.find((f) => f.id === p.formId);
-  const cands = data.candidates.filter((c) => c.positionId === p.id);
-  const pending = cands.filter((c) => c.decision === "pending");
-  const accepted = cands.filter((c) => c.decision === "accepted").length;
-  const byStage = new Map<StageType | "decision", number>();
-  pending.forEach((c) => {
-    const idx = currentStageIndex(c);
-    const key = idx < 0 ? "decision" : c.stages[idx].type;
-    byStage.set(key, (byStage.get(key) ?? 0) + 1);
-  });
-  const colorOf = (k: StageType | "decision") => (k === "decision" ? "var(--brand)" : STAGE_COLOR[k]);
+function PositionRow({ p, canEdit, onOpen, onEdit }: { p: Position; canEdit: boolean; onOpen: () => void; onEdit: () => void }) {
+  const st = usePositionStats(p);
   return (
-    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.3 }}>
-      <Card className={cn("flex h-full flex-col", !p.open && "bg-muted/30")}>
-        <div className="flex items-start justify-between gap-3 p-5 pb-4">
-          <div className="min-w-0">
-            <h3 className={cn("text-[16px] font-bold leading-7", !p.open && "text-muted-foreground")}>{job?.title}</h3>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <Badge tone="neutral">{levelFa(p.level)}</Badge>
-              <Badge tone="neutral">{COLLAB[p.collab]}</Badge>
-              <span className="inline-flex items-center gap-1 px-1 text-[12.5px] text-muted-foreground">
-                <Icon icon={Location} size={14} />
-                {p.hub}
-              </span>
-            </div>
+    <tr
+      tabIndex={0}
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onOpen())}
+      className={cn("group cursor-pointer transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none", !p.open && "text-muted-foreground")}
+    >
+      <td className="px-5 py-3">
+        <span className="flex items-center gap-3">
+          {st.team && <TeamMark team={st.team} size={34} muted={!p.open} />}
+          <span className="min-w-0">
+            <span className="block font-bold group-hover:text-brand">{st.job?.title}</span>
+            <span className="block text-[12px] text-muted-foreground">
+              تیم {st.team?.name} · {p.hub}
+            </span>
+          </span>
+        </span>
+      </td>
+      <td className="px-3 py-3">{levelFa(p.level)}</td>
+      <td className="px-3 py-3 text-foreground-alt">{COLLAB[p.collab]}</td>
+      <td className="px-3 py-3 font-bold tabular-nums">{faNum(st.pending)}</td>
+      <td className="px-3 py-3 text-muted-foreground tabular-nums">
+        {faNum(st.total)} · {faNum(st.accepted)}
+      </td>
+      <td className="max-w-48 truncate px-3 py-3 text-foreground-alt">{st.form?.title ?? "—"}</td>
+      <td className="px-3 py-3">{p.open ? <Badge tone="success">باز</Badge> : <Badge tone="neutral">بسته</Badge>}</td>
+      {canEdit && (
+        <td className="px-3 py-3">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`ویرایش ${st.job?.title}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit();
+            }}
+          >
+            <Icon icon={Edit2} size={16} />
+          </Button>
+        </td>
+      )}
+    </tr>
+  );
+}
+
+function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: number; canEdit: boolean; onEdit: () => void; onToggle: (v: boolean) => void }) {
+  const st = usePositionStats(p);
+  return (
+    <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 9) * 0.035, duration: 0.3 }}>
+      <Card className={cn("group relative flex h-full flex-col transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md", !p.open && "bg-muted/30")}>
+        <div className="flex items-start gap-3 p-5">
+          {st.team && <TeamMark team={st.team} size={42} muted={!p.open} />}
+          <div className="min-w-0 flex-1">
+            <h3 className={cn("text-[16px] font-bold leading-7", !p.open && "text-muted-foreground")}>
+              <Link to={`/candidates?position=${p.id}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-brand">
+                {st.job?.title}
+              </Link>
+            </h3>
+            <p className="truncate text-[12.5px] text-muted-foreground">
+              تیم {st.team?.name} · {levelFa(p.level)}
+            </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="relative z-10 flex shrink-0 items-center gap-1">
             {canEdit ? (
               <Tooltip content={p.open ? "بستن موقعیت" : "باز کردن موقعیت"}>
                 <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
@@ -159,59 +277,37 @@ function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: num
             )}
           </div>
         </div>
-        {p.description && <p className="-mt-1 line-clamp-2 px-5 text-[13px] leading-6 text-muted-foreground">{p.description}</p>}
-
-        <div className="mt-4 mb-5 px-5">
-          <div className="mb-2 flex items-baseline justify-between text-[12.5px]">
-            <span className="text-muted-foreground">
-              <b className="text-[18px] font-bold text-foreground tabular-nums">{faNum(pending.length)}</b> متقاضی در جریان
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 text-[12.5px] text-foreground-alt">
+          <span className="inline-flex items-center gap-1.5">
+            <Icon icon={Briefcase} size={15} className="text-muted-foreground" />
+            {COLLAB[p.collab]}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Icon icon={Location} size={15} className="text-muted-foreground" />
+            {p.hub}
+          </span>
+          {st.form && (
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <Icon icon={DocumentText} size={15} className="shrink-0 text-muted-foreground" />
+              <span className="truncate">{st.form.title}</span>
             </span>
-            <span className="text-muted-foreground">
-              {faNum(cands.length)} در کل · {faNum(accepted)} پذیرفته
-            </span>
-          </div>
-          <div className="flex h-2 gap-0.5 overflow-hidden rounded-full bg-muted">
-            {[...byStage.entries()].map(([k, n]) => (
-              <Tooltip key={k} content={`${k === "decision" ? "تصمیم نهایی" : STAGE_SHORT[k]}: ${faNum(n)}`}>
-                <motion.span initial={{ width: 0 }} animate={{ width: `${(n / pending.length) * 100}%` }} transition={{ duration: 0.6 }} style={{ background: colorOf(k) }} />
-              </Tooltip>
-            ))}
-          </div>
-          {pending.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted-foreground">
-              {[...byStage.entries()].map(([k, n]) => (
-                <span key={k} className="inline-flex items-center gap-1">
-                  <span className="size-2 rounded-full" style={{ background: colorOf(k) }} />
-                  {k === "decision" ? "تصمیم نهایی" : STAGE_SHORT[k]} {faNum(n)}
-                </span>
-              ))}
-            </div>
           )}
         </div>
-
-        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border px-5 py-3">
-          <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
-            <Icon icon={DocumentText} size={15} className="shrink-0" />
-            <span className="truncate">
-              {form?.title} · نسخه {faNum(form?.version ?? 1)}
-            </span>
-          </span>
-          {cands.length ? (
-            <Link
-              to={`/candidates?position=${p.id}`}
-              className="group/l inline-flex shrink-0 items-center gap-2 rounded-full bg-brand-soft py-1 ps-1 pe-3 text-[13px] font-medium text-brand transition-colors hover:bg-primary hover:text-primary-foreground"
-            >
-              <span className="flex -space-x-2 space-x-reverse">
-                {pending.slice(0, 3).map((c) => (
-                  <Avatar key={c.id} name={candidateName(c)} size={22} className="ring-2 ring-card" />
-                ))}
-              </span>
-              مشاهده متقاضیان
-              <Icon icon={ArrowLeft} size={14} className="transition-transform group-hover/l:-translate-x-0.5" />
-            </Link>
-          ) : (
-            <span className="shrink-0 text-[12.5px] text-muted-foreground">هنوز متقاضی‌ای ندارد</span>
-          )}
+        <dl className="mx-5 mt-4 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
+          {[
+            ["در جریان", st.pending],
+            ["کل متقاضیان", st.total],
+            ["پذیرفته", st.accepted],
+          ].map(([k, v], j) => (
+            <div key={k} className={cn("px-4", j > 0 && "border-s border-border")}>
+              <dt className="text-[11.5px] text-muted-foreground">{k}</dt>
+              <dd className="mt-0.5 text-[16px] font-bold tabular-nums">{faNum(v as number)}</dd>
+            </div>
+          ))}
+        </dl>
+        <div className="mt-auto flex items-center justify-between gap-3 border-t border-border px-5 py-3 text-[13px]">
+          <span className="text-muted-foreground">{st.total ? "مشاهده متقاضیان این موقعیت" : "هنوز متقاضی‌ای ندارد"}</span>
+          <Icon icon={ArrowLeft} size={16} className="text-brand transition-transform group-hover:-translate-x-0.5" />
         </div>
       </Card>
     </motion.div>

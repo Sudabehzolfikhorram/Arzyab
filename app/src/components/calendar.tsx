@@ -117,7 +117,7 @@ export function EventChip({ e, compact }: { e: CalEvent; compact?: boolean }) {
         onClick={(ev) => ev.stopPropagation()}
         className={cn(
           "flex min-w-0 items-center gap-1.5 rounded-md px-1.5 text-start transition-[filter,box-shadow] hover:brightness-[0.97] hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          compact ? "h-6 text-[11.5px]" : "py-1 text-[12px]",
+          compact ? "h-7 text-[12px]" : "py-1 text-[12px]",
           e.done && "opacity-55",
         )}
         style={{ background: `color-mix(in oklab, ${tint} ${e.kind === "reminder" ? 10 : 13}%, var(--card))`, color: `color-mix(in oklab, ${tint} 78%, var(--foreground))` }}
@@ -178,7 +178,7 @@ function WeekView({ anchor, events, compact, maxPerDay, onOpenDay }: { anchor: n
                 initial="hidden"
                 animate="show"
                 variants={{ show: { transition: { staggerChildren: 0.03, delayChildren: 0.03 * i } } }}
-                className={cn("flex-1 space-y-1 p-1.5", compact ? "min-h-36" : "min-h-[420px]")}
+                className={cn("flex-1", compact ? "min-h-60 space-y-1.5 p-2" : "min-h-[420px] space-y-1 p-1.5")}
               >
                 {ev.slice(0, maxPerDay).map((e) => (
                   <motion.li key={e.id} variants={{ hidden: { opacity: 0, y: 3 }, show: { opacity: 1, y: 0 } }}>
@@ -383,10 +383,12 @@ export function Calendar({
     <Card className={cn("overflow-hidden", className)}>
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => setAnchor(today)} disabled={isCurrent}>
-            امروز
-          </Button>
-          <div className="flex items-center">
+          {!compact && (
+            <Button variant="outline" size="sm" onClick={() => setAnchor(today)} disabled={isCurrent}>
+              امروز
+            </Button>
+          )}
+          <div className={cn("flex items-center", compact && "hidden")}>
             <Button variant="ghost" size="icon-sm" aria-label="قبلی" onClick={() => move(-1)}>
               <Icon icon={ArrowRight2} size={16} />
             </Button>
@@ -404,6 +406,16 @@ export function Calendar({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {compact && (
+            <div className="flex items-center">
+              <Button variant="ghost" size="icon-sm" aria-label="هفته قبل" onClick={() => move(-1)}>
+                <Icon icon={ArrowRight2} size={16} />
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="هفته بعد" onClick={() => move(1)}>
+                <Icon icon={ArrowLeft2} size={16} />
+              </Button>
+            </div>
+          )}
           {headerExtra}
           {views.length > 1 && (
             <Segmented
@@ -426,6 +438,7 @@ export function Calendar({
           </motion.div>
         </AnimatePresence>
       </div>
+      {!compact && (
       <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-4 py-2.5 sm:px-5" role="group" aria-label="نمایش رویدادها">
         {(Object.keys(EVENT_KIND_LABEL) as CalEventKind[]).map((k) => (
           <button
@@ -443,6 +456,7 @@ export function Calendar({
           </button>
         ))}
       </div>
+      )}
     </Card>
   );
 }

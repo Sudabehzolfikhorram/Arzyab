@@ -16,6 +16,7 @@ import {
   Hierarchy,
   Monitor,
   ArrowDown2,
+  Clock,
 } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
@@ -49,14 +50,15 @@ function useNav(): { group: string; items: NavItem[] }[] {
   const count = pendingCount(data, me);
   const groups = [
     {
-      group: "کار روزانه",
+      group: "میز کار",
       items: [
         { to: "/", label: "داشبورد", icon: Category, area: "dashboard", end: true },
         { to: "/inbox", label: "کارهای من", icon: TaskSquare, area: "inbox", badge: count },
+        { to: "/history", label: "تاریخچه", icon: Clock, area: "dashboard" },
       ],
     },
     {
-      group: "جذب",
+      group: "جذب و ارزیابی",
       items: [
         { to: "/candidates", label: "متقاضیان", icon: UserSearch, area: "candidates" },
         { to: "/positions", label: "موقعیت‌های شغلی", icon: Briefcase, area: "positions" },
@@ -293,45 +295,58 @@ function Notifications() {
           <Button variant="ghost" size="icon" aria-label={unread ? `اعلان‌ها، ${faNum(unread)} خوانده‌نشده` : "اعلان‌ها"} className="relative">
             <Icon icon={Notification} size={20} />
             {unread > 0 && (
-              <span className="absolute top-0.5 end-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10.5px] font-bold text-white ring-2 ring-background dark:bg-[#ff4000]">
+              <span className="absolute top-0.5 end-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10.5px] font-bold text-white ring-2 ring-card bg-secondary">
                 {faNum(unread)}
               </span>
             )}
           </Button>
         </PopoverTrigger>
       </Tooltip>
-      <PopoverContent align="end" className="w-[min(380px,calc(100vw-24px))] p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
-          <p className="text-[14px] font-bold">اعلان‌ها</p>
+      <PopoverContent align="end" className="w-[min(400px,calc(100vw-24px))] overflow-hidden p-0">
+        <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3">
+          <p className="flex items-center gap-2 text-[15px] font-bold">
+            اعلان‌ها
+            {unread > 0 && <span className="rounded-full bg-secondary-soft px-2 text-[11.5px] leading-5 font-bold text-secondary-text">{faNum(unread)} تازه</span>}
+          </p>
           {unread > 0 && (
             <button type="button" className="text-[12.5px] font-medium text-brand hover:underline" onClick={() => actions.markAllRead(me.id)}>
-              علامت‌گذاری همه به‌عنوان خوانده‌شده
+              خواندن همه
             </button>
           )}
         </div>
-        <div className="max-h-[420px] overflow-y-auto p-1.5">
-          {list.length === 0 && <p className="py-10 text-center text-[13px] text-muted-foreground">اعلان تازه‌ای ندارید.</p>}
-          {list.map((n, i) => (
-            <motion.button
-              key={n.id}
-              type="button"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: Math.min(i, 8) * 0.025 }}
-              onClick={() => {
-                actions.markRead(n.id);
-                setOpen(false);
-                navigate(n.href);
-              }}
-              className={cn("flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start transition-colors hover:bg-accent", !n.read && "bg-brand-soft/50")}
-            >
-              <span className="mt-2 size-2 shrink-0 rounded-full" style={{ background: n.read ? "var(--border-strong)" : toneColor[n.tone] }} />
-              <span className="min-w-0 flex-1">
-                <span className={cn("block text-[13.5px] leading-6", !n.read && "font-medium")}>{n.text}</span>
-                <span className="text-[12px] text-muted-foreground">{relativeTime(n.at)}</span>
+        <div className="max-h-[440px] overflow-y-auto border-t border-border">
+          {list.length === 0 && (
+            <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+              <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                <Icon icon={Notification} size={22} variant="Bulk" />
               </span>
-            </motion.button>
-          ))}
+              <p className="text-[13.5px] text-muted-foreground">اعلان تازه‌ای ندارید.</p>
+            </div>
+          )}
+          <ul className="divide-y divide-border">
+            {list.map((n, i) => (
+              <motion.li key={n.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.025 }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    actions.markRead(n.id);
+                    setOpen(false);
+                    navigate(n.href);
+                  }}
+                  className={cn("flex w-full items-start gap-3.5 px-5 py-4 text-start transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none", !n.read && "bg-brand-soft/35")}
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full" style={{ background: `color-mix(in oklab, ${toneColor[n.tone]} 14%, var(--popover))`, color: toneColor[n.tone] }}>
+                    <Icon icon={Notification} size={17} variant="Bold" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block text-[13.5px] leading-6", n.read ? "text-foreground-alt" : "font-medium")}>{n.text}</span>
+                    <span className="mt-1 block text-[12px] text-muted-foreground">{relativeTime(n.at)}</span>
+                  </span>
+                  {!n.read && <span className="mt-2 size-2 shrink-0 rounded-full bg-secondary" aria-label="خوانده‌نشده" />}
+                </button>
+              </motion.li>
+            ))}
+          </ul>
         </div>
       </PopoverContent>
     </Popover>
@@ -457,8 +472,8 @@ export function AppShell() {
         </div>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col bg-canvas lg:my-2 lg:ms-0 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
+      <div className="flex min-w-0 flex-1 flex-col bg-card lg:my-2 lg:ms-0 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-card/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setMobileOpen(true)}>
             <Icon icon={HambergerMenu} size={20} />
           </Button>
@@ -490,7 +505,7 @@ export function AppShell() {
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="mx-auto w-full max-w-[1280px]"
+            className="mx-auto w-full max-w-[1440px]"
           >
             <Suspense fallback={<div className="space-y-4" aria-busy="true"><div className="skeleton h-9 w-56 rounded-lg" /><div className="skeleton h-40 rounded-2xl" /><div className="skeleton h-64 rounded-2xl" /></div>}>
               <Outlet />

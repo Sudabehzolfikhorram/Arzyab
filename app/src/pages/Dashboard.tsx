@@ -53,7 +53,8 @@ function StageRings({ candidates }: { candidates: Candidate[] }) {
               <RingCenter defaultLabel="انجام‌شده" valueClassName="text-[22px] font-bold" labelClassName="text-[11.5px]" />
             </RingChart>
           </div>
-          <ul className="w-full min-w-0 flex-1 space-y-1">
+          <div className="w-full min-w-0 flex-1">
+          <ul className="space-y-1">
             {rows.map((r, i) => (
               <li
                 key={r.t}
@@ -72,13 +73,16 @@ function StageRings({ candidates }: { candidates: Candidate[] }) {
                 </div>
               </li>
             ))}
-            <li className="mt-1 flex items-center justify-between border-t border-border px-2 pt-2 text-[13px]">
-              <span className="text-muted-foreground">کل مصاحبه‌های نتیجه‌گرفته</span>
-              <span className="font-bold">
-                {faNum(done)} از {faNum(total)}
-              </span>
-            </li>
           </ul>
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-muted/70 px-3.5 py-3 text-[13px]">
+            <span className="text-foreground-alt">کل مصاحبه‌های نتیجه‌گرفته</span>
+            <span className="flex items-baseline gap-1.5">
+              <b className="text-[16px] font-bold tabular-nums">{faNum(done)}</b>
+              <span className="text-muted-foreground">از {faNum(total)}</span>
+              <span className="ms-1 rounded-full bg-brand-soft px-2 text-[12px] font-bold leading-5 text-brand">٪{faNum(Math.round((done / Math.max(1, total)) * 100))}</span>
+            </span>
+          </div>
+          </div>
         </div>
       ) : (
         <EmptyState title="مصاحبه بازی وجود ندارد." />

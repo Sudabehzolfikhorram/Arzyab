@@ -7,6 +7,7 @@ import { LevelText } from "@/components/domain";
 import { TeamMark, teamVisual } from "@/components/team-visual";
 import { Checkbox, PeoplePicker, Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
+import { TablePagination, usePagination } from "@/components/ui/pagination";
 import { Dialog, DialogClose, Select, Sheet, Tooltip } from "@/components/ui/overlays";
 import { Avatar, AvatarStack, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { can, visibleTeams } from "@/data/logic";
@@ -36,23 +37,13 @@ export function TeamsPage() {
     <div>
       <PageHeader
         title="تیم‌ها"
-        description={isOrg ? "همه تیم‌های شرکت، سرپرست‌ها و اعضا. روی هر تیم بزنید تا جزئیاتش را ببینید." : "اعضای تیم، سرپرستی و موقعیت‌های باز تیم شما."}
+        description={isOrg ? "همه تیم‌های شرکت، سرپرست‌ها و اعضا. برای جزئیات هر تیم، روی ردیفش بزنید." : "اعضای تیم، سرپرستی و موقعیت‌های باز تیم شما."}
         actions={
-          canEdit && (
-            <Button variant="primary" onClick={() => setEditing(null)}>
-              <Icon icon={Add} size={18} />
-              تیم جدید
-            </Button>
-          )
-        }
-      />
-
-      {/* team filter */}
-      {(isOrg || teams.length > 1) && (
-        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <>
+            {(isOrg || teams.length > 1) && (
           <Select
             aria-label="انتخاب تیم"
-            className="h-10 w-full sm:w-72"
+            className="h-10 w-full sm:w-64"
             value={current?.id ?? "all"}
             onValueChange={(v) => navigate(v === "all" ? "/teams" : `/teams/${v}`)}
             options={[
@@ -60,8 +51,16 @@ export function TeamsPage() {
               ...teams.map((t) => ({ value: t.id, label: t.active ? `تیم ${t.name}` : `تیم ${t.name} (غیرفعال)`, hint: `${faNum(membersOf(data.employees, t).length)} نفر` })),
             ]}
           />
-        </div>
-      )}
+            )}
+            {canEdit && (
+              <Button variant="primary" onClick={() => setEditing(null)}>
+                <Icon icon={Add} size={18} />
+                تیم جدید
+              </Button>
+            )}
+          </>
+        }
+      />
 
       <AnimatePresence mode="wait" initial={false}>
         <motion.div key={current?.id ?? "all"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
@@ -95,6 +94,7 @@ function Overview({ teams }: { teams: Team[] }) {
   const unique = [...new Map(all.map((e) => [e.id, e])).values()];
   const openPositions = data.positions.filter((p) => p.open && teams.some((t) => t.id === p.teamId)).length;
   const inProgress = data.candidates.filter((c) => c.decision === "pending").length;
+  const pg = usePagination(teams, "teams");
   return (
     <div className="space-y-5">
       <Card className="grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
@@ -114,11 +114,12 @@ function Overview({ teams }: { teams: Team[] }) {
                 <th className="px-3 py-2.5 text-start font-medium">میانگین سابقه</th>
                 <th className="px-3 py-2.5 text-start font-medium">موقعیت باز</th>
                 <th className="px-3 py-2.5 text-start font-medium">متقاضی در جریان</th>
+                <th className="px-3 py-2.5 text-start font-medium">وضعیت</th>
                 <th className="w-10" />
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {teams.map((t, i) => {
+              {pg.items.map((t, i) => {
                 const lead = data.employees.find((e) => e.id === t.leadId);
                 const m = membersOf(data.employees, t);
                 const pos = data.positions.filter((p) => p.teamId === t.id);
@@ -141,7 +142,6 @@ function Overview({ teams }: { teams: Team[] }) {
                           </Link>
                           <span className="ltr block text-start text-[11.5px] text-muted-foreground">#{t.code}</span>
                         </span>
-                        {!t.active && <Badge tone="neutral">غیرفعال</Badge>}
                       </span>
                     </td>
                     <td className="px-3 py-3">
@@ -163,6 +163,7 @@ function Overview({ teams }: { teams: Team[] }) {
                     <td className="px-3 py-3">{m.length ? `${faNumber(tenureYears(m), 1)} سال` : "—"}</td>
                     <td className="px-3 py-3">{faNum(pos.filter((p) => p.open).length)}</td>
                     <td className="px-3 py-3">{faNum(cands)}</td>
+                    <td className="px-3 py-3">{t.active ? <Badge tone="success">فعال</Badge> : <Badge tone="neutral">غیرفعال</Badge>}</td>
                     <td className="px-3 py-3">
                       <Icon icon={ArrowLeft} size={16} className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                     </td>
@@ -172,6 +173,7 @@ function Overview({ teams }: { teams: Team[] }) {
             </tbody>
           </table>
         </div>
+        <TablePagination p={pg} unit="تیم" />
       </Card>
     </div>
   );
@@ -183,6 +185,7 @@ function TeamView({ team, onEdit }: { team: Team; onEdit: () => void }) {
   const [view, setView] = useState<"cards" | "table">("cards");
   const [profile, setProfile] = useState<Employee | null>(null);
   const members = useMemo(() => membersOf(data.employees, team).sort((a, b) => (a.id === team.leadId ? -1 : b.id === team.leadId ? 1 : a.startDate - b.startDate)), [data.employees, team]);
+  const mp = usePagination(members, "team-members", team.id);
   const lead = data.employees.find((e) => e.id === team.leadId);
   const positions = data.positions.filter((p) => p.teamId === team.id);
   const jobs = data.jobTitles.filter((j) => team.jobTitleIds.includes(j.id));
@@ -288,7 +291,7 @@ function TeamView({ team, onEdit }: { team: Team; onEdit: () => void }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {members.map((m) => {
+                  {mp.items.map((m) => {
                     const job = data.jobTitles.find((j) => j.id === m.jobTitleId);
                     const sg = team.subgroups.find((s) => s.id === m.subgroupId);
                     return (
@@ -313,6 +316,7 @@ function TeamView({ team, onEdit }: { team: Team; onEdit: () => void }) {
                   })}
                 </tbody>
               </table>
+              <TablePagination p={mp} unit="عضو" />
             </div>
           )}
         </Card>
