@@ -7,8 +7,6 @@ import {
   Logout,
   Moon,
   Notification,
-  People,
-  Profile2User,
   SearchNormal1,
   Setting2,
   SidebarRight,
@@ -18,14 +16,13 @@ import {
   Hierarchy,
   Monitor,
   ArrowDown2,
-  Refresh2,
 } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { Suspense, useEffect, useMemo, useState, type ReactNode } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { Dialog as D } from "radix-ui";
-import { can, candidateName, pendingCount, visibleCandidates, visibleEmployees, type Area } from "@/data/logic";
+import { can, candidateName, pendingCount, visibleCandidates, visibleTeams, type Area } from "@/data/logic";
 import { ROLE_LABEL } from "@/data/meta";
 import { SAMPLE_ACCOUNTS } from "@/data/seed";
 import { faNum, relativeTime } from "@/lib/fa";
@@ -35,6 +32,7 @@ import { Icon, type IconComponent } from "../ui/icon";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger, Popover, PopoverContent, PopoverTrigger, Sheet, Tooltip } from "../ui/overlays";
 import { Avatar, Button, Kbd } from "../ui/primitives";
 import { Logo } from "./Logo";
+import { TeamMark } from "../team-visual";
 
 interface NavItem {
   to: string;
@@ -55,14 +53,6 @@ function useNav(): { group: string; items: NavItem[] }[] {
       items: [
         { to: "/", label: "داشبورد", icon: Category, area: "dashboard", end: true },
         { to: "/inbox", label: "کارتابل", icon: TaskSquare, area: "inbox", badge: count },
-        { to: "/my-team", label: "تیم من", icon: Profile2User, area: "myTeam" },
-      ],
-    },
-    {
-      group: "سازمان",
-      items: [
-        { to: "/teams", label: "تیم‌های شرکت", icon: Hierarchy, area: "teams" },
-        { to: "/employees", label: "همکاران", icon: People, area: "employees" },
       ],
     },
     {
@@ -71,7 +61,13 @@ function useNav(): { group: string; items: NavItem[] }[] {
         { to: "/candidates", label: "متقاضیان", icon: UserSearch, area: "candidates" },
         { to: "/positions", label: "موقعیت‌های شغلی", icon: Briefcase, area: "positions" },
         { to: "/forms", label: "فرم‌های ارزیابی", icon: DocumentText, area: "forms" },
-        { to: "/catalog", label: "کاتالوگ مشاغل", icon: Book1, area: "catalog" },
+      ],
+    },
+    {
+      group: "سازمان",
+      items: [
+        { to: "/teams", label: "تیم‌ها", icon: Hierarchy, area: "teams" },
+        { to: "/job-titles", label: "عناوین شغلی", icon: Book1, area: "catalog" },
       ],
     },
   ] as { group: string; items: NavItem[] }[];
@@ -88,7 +84,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
         {!collapsed && (
           <div className="min-w-0 leading-tight">
             <p className="text-[16px] font-bold">ارزیاب</p>
-            <p className="truncate text-[11.5px] text-muted-foreground">جذب و ارزیابی همکاران</p>
+            <p className="truncate text-[11.5px] text-muted-foreground">جذب و ارزیابی متقاضیان</p>
           </div>
         )}
       </div>
@@ -146,7 +142,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
           </div>
         ))}
       </nav>
-      <div className="border-t border-sidebar-border p-3">
+      <div className="border-t border-sidebar-border p-3 pb-4">
         <NavLink
           to="/settings"
           onClick={onNavigate}
@@ -170,6 +166,7 @@ function SidebarContent({ collapsed, onNavigate }: { collapsed: boolean; onNavig
 function UserMenu({ collapsed }: { collapsed: boolean }) {
   const me = useMe();
   const { data, signOut, switchUser } = useStore();
+  const myRole = SAMPLE_ACCOUNTS.find((a) => a.userId === me.id)?.role ?? me.roles[0];
   const navigate = useNavigate();
   return (
     <Menu dir="rtl">
@@ -183,14 +180,14 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
             <>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[13.5px] font-bold">{me.name}</span>
-                <span className="block truncate text-[12px] text-muted-foreground">{me.roles.map((r) => ROLE_LABEL[r]).join("، ")}</span>
+                <span className="block truncate text-[12px] text-muted-foreground">{ROLE_LABEL[myRole]}</span>
               </span>
               <Icon icon={ArrowDown2} size={14} className="text-muted-foreground" />
             </>
           )}
         </button>
       </MenuTrigger>
-      <MenuContent side="top" align="start" className="w-72">
+      <MenuContent side="top" align="start" className="max-h-[min(560px,80vh)] w-72 overflow-y-auto">
         <div className="flex items-center gap-2.5 px-2.5 py-2">
           <Avatar name={me.name} size={36} />
           <div className="min-w-0">
@@ -199,28 +196,28 @@ function UserMenu({ collapsed }: { collapsed: boolean }) {
           </div>
         </div>
         <div className="flex flex-wrap gap-1 px-2.5 pb-2">
-          {me.roles.map((r) => (
-            <span key={r} className="rounded-md bg-muted px-1.5 text-[11.5px] leading-5 text-foreground-alt">
-              {ROLE_LABEL[r]}
-            </span>
-          ))}
+          <span className="rounded-md bg-brand-soft px-1.5 text-[11.5px] leading-5 text-brand-strong dark:text-brand">{ROLE_LABEL[myRole]}</span>
         </div>
         <MenuSeparator />
-        <MenuLabel>ورود با حساب نمونه دیگر (فقط در نسخه نمایشی)</MenuLabel>
-        {SAMPLE_ACCOUNTS.filter((a) => a.userId !== me.id && !a.mustSetPassword).map((a) => {
+        <MenuLabel>ورود با نقش دیگر (نسخه نمایشی)</MenuLabel>
+        {SAMPLE_ACCOUNTS.filter((a) => a.userId !== me.id).map((a) => {
           const u = data.employees.find((e) => e.id === a.userId);
-          if (!u || !u.roles.length) return null;
+          if (!u) return null;
           return (
             <MenuItem
               key={a.userId}
-              icon={<Icon icon={Refresh2} size={16} />}
+              icon={<Avatar name={u.name} size={24} />}
               onSelect={() => {
                 switchUser(a.userId);
                 navigate("/");
               }}
             >
-              <span className="min-w-0 flex-1 truncate">{u.name}</span>
-              <span className="text-[11.5px] text-muted-foreground">{ROLE_LABEL[u.roles[0]]}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate leading-5">{u.name}</span>
+                <span className="block truncate text-[11.5px] leading-4 text-muted-foreground">
+                  {ROLE_LABEL[a.role]} · {a.note}
+                </span>
+              </span>
             </MenuItem>
           );
         })}
@@ -351,18 +348,18 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
     navigate(to);
   };
   const cands = visibleCandidates(data, me);
-  const emps = can(me, "employees") ? visibleEmployees(data, me) : [];
+  const teams = can(me, "teams") ? visibleTeams(data, me) : [];
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-[var(--backdrop)] duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0" />
         <D.Content className="fixed top-[14vh] left-1/2 z-50 w-[calc(100%-24px)] max-w-xl -translate-x-1/2 overflow-hidden rounded-2xl border border-border bg-popover shadow-pop duration-200 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97]">
           <D.Title className="sr-only">جستجو</D.Title>
-          <D.Description className="sr-only">جستجوی صفحه‌ها، متقاضیان و همکاران</D.Description>
+          <D.Description className="sr-only">جستجوی صفحه‌ها، متقاضیان و تیم‌ها</D.Description>
           <Command loop>
             <div className="flex items-center gap-2 border-b border-border px-4">
               <Icon icon={SearchNormal1} size={18} className="text-muted-foreground" />
-              <Command.Input autoFocus placeholder="جستجوی متقاضی، همکار یا صفحه" className="h-13 flex-1 bg-transparent py-4 text-[15px] outline-none placeholder:text-muted-foreground" />
+              <Command.Input autoFocus placeholder="جستجوی متقاضی، تیم یا صفحه" className="h-13 flex-1 bg-transparent py-4 text-[15px] outline-none placeholder:text-muted-foreground" />
               <Kbd>Esc</Kbd>
             </div>
             <Command.List className="max-h-[60vh] overflow-y-auto p-2">
@@ -384,12 +381,12 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
                   </Command.Item>
                 ))}
               </Command.Group>
-              {emps.length > 0 && (
-                <Command.Group heading="همکاران" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:text-muted-foreground">
-                  {emps.map((e) => (
-                    <Command.Item key={e.id} value={`emp ${e.name} ${e.email}`} onSelect={() => go(`/employees/${e.id}`)} className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[14px] data-[selected=true]:bg-accent">
-                      <Avatar name={e.name} size={26} />
-                      {e.name}
+              {teams.length > 0 && (
+                <Command.Group heading="تیم‌ها" className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:text-muted-foreground">
+                  {teams.map((t) => (
+                    <Command.Item key={t.id} value={`team ${t.name}`} onSelect={() => go(`/teams?team=${t.id}`)} className="flex h-11 cursor-pointer items-center gap-2.5 rounded-lg px-2 text-[14px] data-[selected=true]:bg-accent">
+                      <TeamMark team={t} size={26} />
+                      {t.name}
                     </Command.Item>
                   ))}
                 </Command.Group>
@@ -439,15 +436,15 @@ export function AppShell() {
   }, [location.pathname]);
 
   return (
-    <div className="flex min-h-svh bg-canvas">
+    <div className="flex min-h-svh bg-frame">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:start-2 focus:z-[70] focus:rounded-lg focus:bg-card focus:px-3 focus:py-2 focus:shadow-pop">
         پرش به محتوا
       </a>
       <motion.aside
         initial={false}
-        animate={{ width: collapsed ? 76 : 264 }}
+        animate={{ width: collapsed ? 76 : 252 }}
         transition={{ type: "spring", stiffness: 380, damping: 36 }}
-        className="sticky top-0 hidden h-svh shrink-0 border-e border-sidebar-border bg-sidebar lg:block"
+        className="sticky top-0 hidden h-svh shrink-0 bg-sidebar lg:block"
       >
         <SidebarContent collapsed={collapsed} />
       </motion.aside>
@@ -458,8 +455,8 @@ export function AppShell() {
         </div>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col bg-canvas lg:my-2 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setMobileOpen(true)}>
             <Icon icon={HambergerMenu} size={20} />
           </Button>
@@ -471,10 +468,10 @@ export function AppShell() {
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex h-10 w-full max-w-sm items-center gap-2 rounded-xl border border-border bg-muted/60 px-3 text-[13.5px] text-muted-foreground transition-colors hover:border-border-strong hover:bg-muted"
+            className="flex h-10 w-full max-w-sm items-center gap-2 rounded-xl border border-border bg-card px-3 text-[13.5px] text-muted-foreground shadow-2xs transition-colors hover:border-border-strong"
           >
             <Icon icon={SearchNormal1} size={17} />
-            <span className="flex-1 truncate text-start">جستجوی متقاضی، همکار یا صفحه</span>
+            <span className="flex-1 truncate text-start">جستجوی متقاضی، تیم یا صفحه</span>
             <span className="hidden items-center gap-1 sm:flex">
               <Kbd>Ctrl</Kbd>
               <Kbd>K</Kbd>

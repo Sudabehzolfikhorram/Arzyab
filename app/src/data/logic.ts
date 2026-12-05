@@ -1,4 +1,4 @@
-import { addWorkingDays, daysBetween, startOfToday } from "@/lib/fa";
+import { DAY, daysBetween, startOfToday } from "@/lib/fa";
 import { MULTI_ASSIGNEE, STAGE_LABEL } from "./meta";
 import type { Candidate, DataState, Employee, Role, Stage, StageType } from "./types";
 
@@ -27,7 +27,7 @@ const GRANTS: Record<Area, Role[]> = {
   dashboard: ["ceo", "hr", "psych", "lead", "tech"],
   inbox: ["ceo", "hr", "psych", "lead", "tech"],
   myTeam: ["ceo", "lead"],
-  teams: ["ceo", "hr", "lead", "tech"],
+  teams: ["ceo", "hr", "psych", "lead", "tech"],
   teamsEdit: ["ceo"],
   employees: ["ceo", "hr", "lead", "tech"],
   employeesEdit: ["ceo"],
@@ -99,10 +99,20 @@ export function stageOpenedAt(c: Candidate, index: number): number | undefined {
   return stageSubmittedAt(prev);
 }
 
-export function stageDueAt(c: Candidate, index: number, workingDays = 5): number | undefined {
+/** After the interview day the evaluator has `windowDays` days to submit; then the system sends a reminder. */
+export function stageDueAt(c: Candidate, index: number, windowDays = 3): number | undefined {
   const opened = stageOpenedAt(c, index);
   if (!opened) return undefined;
-  return addWorkingDays(new Date(opened), workingDays).getTime();
+  const base = new Date(Math.max(opened, c.stages[index].interviewDate));
+  base.setHours(0, 0, 0, 0);
+  return base.getTime() + windowDays * DAY;
+}
+
+/** Teams a user can open on the Teams page. */
+export function visibleTeams(data: DataState, user: Employee) {
+  if (user.roles.includes("ceo") || user.roles.includes("hr")) return data.teams;
+  const led = ledTeamIds(data, user.id);
+  return data.teams.filter((t) => led.includes(t.id) || user.teamIds.includes(t.id));
 }
 
 export function stageStatus(c: Candidate, index: number): StageStatus {
@@ -187,7 +197,7 @@ export function tasksFor(data: DataState, user: Employee): Task[] {
         title: `${STAGE_LABEL[s.type]}: ${candidateName(c)}`,
         subtitle: job?.title ?? "",
         href: `/candidates/${c.id}/stage/${s.id}`,
-        due: stageDueAt(c, i, data.system.dueWorkingDays),
+        due: stageDueAt(c, i, data.system.submitWindowDays),
         interviewDate: s.interviewDate,
         status,
         stageType: s.type,
@@ -207,24 +217,6 @@ export function tasksFor(data: DataState, user: Employee): Task[] {
         candidateId: c.id,
       });
     }
-  }
-  // probation / performance reviews for team leads
-  const led = ledTeamIds(data, user.id);
-  for (const e of data.employees) {
-    if (e.status === "ended" || !e.teamIds.some((t) => led.includes(t))) continue;
-    const n = daysBetween(startOfToday(), e.nextReviewDate);
-    if (n > 14) continue;
-    const job = data.jobTitles.find((j) => j.id === e.jobTitleId);
-    tasks.push({
-      id: `rev:${e.id}`,
-      kind: "review",
-      title: `${e.status === "probation" ? "ارزیابی استقرار" : "ارزیابی عملکرد"}: ${e.name}`,
-      subtitle: job?.title ?? "",
-      href: `/employees/${e.id}/review`,
-      due: e.nextReviewDate,
-      status: n < 0 ? "late" : "ready",
-      employeeId: e.id,
-    });
   }
   return tasks;
 }

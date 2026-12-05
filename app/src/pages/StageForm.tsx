@@ -1,17 +1,17 @@
-import { ArrowRight, Lock, TickCircle, CloseCircle, InfoCircle, Danger, Save2, DocumentText, Eye } from "iconsax-react";
+import { ArrowDown2, ArrowRight, Lock, TickCircle, CloseCircle, InfoCircle, Danger, Save2, DocumentText, Eye } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { StageChip, VerdictBadge } from "@/components/domain";
-import { Checkbox, ScoreRing, Segmented } from "@/components/ui/controls";
+import { Checkbox, InfoTip, RangeSlider, ScoreRing, Segmented } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
-import { ConfirmDialog } from "@/components/ui/overlays";
+import { ConfirmDialog, Tooltip } from "@/components/ui/overlays";
 import { Avatar, Badge, Button, Card, CardHeader, Field, PageHeader, ProgressBar, Textarea } from "@/components/ui/primitives";
 import { candidateName, stageStatus, visibleCandidates } from "@/data/logic";
-import { FORM_SECTIONS, HR_TOPICS, LEVELS, PSYCH_TESTS, STAGE_COLOR, STAGE_LABEL, TECH_THRESHOLDS, VERDICT_LABEL, levelFa, levelIndex, techVerdictFor } from "@/data/meta";
-import type { Candidate, Criterion, Level, Stage, Submission, Verdict } from "@/data/types";
-import { faDate, faNum, faTime } from "@/lib/fa";
+import { CEO_TOPICS, FORM_SECTIONS, FORM_SECTION_INFO, HR_TOPICS, ITEM_DECISION, LEAD_TOPICS, LEVELS, PSYCH_TESTS, STAGE_COLOR, STAGE_LABEL, TECH_THRESHOLDS, VERDICT_LABEL, levelFa, levelIndex, techVerdictFor, type ItemDecision } from "@/data/meta";
+import type { Candidate, Criterion, Level, Stage, StageType, Submission, Verdict } from "@/data/types";
+import { faDate, faNum } from "@/lib/fa";
 import { useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
@@ -21,6 +21,12 @@ type HrAnswer = "accept" | "more" | "reject";
 
 interface FormData {
   scores?: Record<string, number>;
+  /** tech: one "why" note per form section */
+  sectionNotes?: string[];
+  /** hr, psych, lead, ceo: accept/reject per checklist item, each with a reason */
+  items?: (ItemDecision | undefined)[];
+  itemNotes?: string[];
+  /** legacy draft shapes */
   topics?: (HrAnswer | undefined)[];
   topicNotes?: string[];
   tests?: ("fit" | "unfit" | undefined)[];
@@ -108,7 +114,7 @@ function Shell({ c, stage, children, aside }: { c: Candidate; stage: Stage; chil
         }
         description={
           <span>
-            {job?.title} · {pos && levelFa(pos.level)} · مصاحبه {faDate(stage.interviewDate)}، ساعت {faTime(stage.interviewDate)}
+            {job?.title} · {pos && levelFa(pos.level)} · مصاحبه {faDate(stage.interviewDate)}
           </span>
         }
       />
@@ -128,9 +134,7 @@ function Shell({ c, stage, children, aside }: { c: Candidate; stage: Stage; chil
 function techCriteria(c: Candidate, data: ReturnType<typeof useStore>["data"]): { criteria: Criterion[]; level: Level } {
   const pos = data.positions.find((p) => p.id === c.positionId);
   const form = data.forms.find((f) => f.id === pos?.formId);
-  const level = pos?.level ?? "mid";
-  const criteria = (form?.criteria ?? []).filter((cr) => cr.level === "all" || levelIndex(cr.level) <= levelIndex(level));
-  return { criteria, level };
+  return { criteria: form?.criteria ?? [], level: pos?.level ?? "mid" };
 }
 function weightedScore(criteria: Criterion[], scores: Record<string, number>): number | null {
   const scored = criteria.filter((cr) => scores[cr.id] != null);
@@ -145,22 +149,45 @@ function suggestedLevel(score: number, level: Level): Level {
 }
 const scoreColor = (v: number | null) => (v == null ? "var(--muted-foreground)" : v >= TECH_THRESHOLDS.approve ? "var(--success)" : v >= TECH_THRESHOLDS.training ? "var(--warning)" : "var(--destructive)");
 
+const ITEM_SETS: Partial<Record<StageType, { list: string[]; title: string; hint: string }>> = {
+  hr: { list: HR_TOPICS, title: "الزامات همکاری", hint: "هر موضوع را با متقاضی مرور کنید و دلیل تصمیمتان را بنویسید." },
+  psych: { list: PSYCH_TESTS, title: "آزمون‌های روان‌شناختی", hint: "نتیجه هر آزمون را نسبت به این موقعیت بسنجید و دلیلش را بنویسید." },
+  lead: { list: LEAD_TOPICS, title: "محورهای مصاحبه سرپرست", hint: "هر محور را جداگانه بسنجید و دلیل تصمیمتان را بنویسید." },
+  ceo: { list: CEO_TOPICS, title: "محورهای مصاحبه مدیرعامل", hint: "هر محور را جداگانه بسنجید و دلیل تصمیمتان را بنویسید." },
+};
+
+const VERDICT_OPTIONS: Record<StageType, Verdict[]> = {
+  tech: ["approve", "training", "reject"],
+  hr: ["approve", "reject"],
+  psych: ["approve", "reject"],
+  lead: ["approve", "more", "reject"],
+  ceo: ["approve", "more", "reject"],
+};
+const verdictIcon = (v: Verdict) => (v === "approve" ? TickCircle : v === "reject" ? CloseCircle : InfoCircle);
+const verdictToneOf = (v: Verdict) => (v === "approve" ? "success" : v === "reject" ? "danger" : "warning") as "success" | "danger" | "warning";
+
+/** Older drafts stored HR topics as accept/more/reject and psych tests as fit/unfit. */
+function readItems(type: StageType, d: FormData): { items: (ItemDecision | undefined)[]; notes: string[] } {
+  const set = ITEM_SETS[type];
+  if (!set) return { items: [], notes: [] };
+  if (d.items) return { items: d.items, notes: d.itemNotes ?? set.list.map(() => "") };
+  if (type === "hr" && d.topics) return { items: d.topics.map((t) => (t === "accept" ? "accept" : t ? "reject" : undefined)), notes: d.topicNotes ?? set.list.map(() => "") };
+  if (type === "psych" && d.tests) return { items: d.tests.map((t) => (t === "fit" ? "accept" : t ? "reject" : undefined)), notes: d.testNotes ?? set.list.map(() => "") };
+  return { items: set.list.map(() => undefined), notes: set.list.map(() => "") };
+}
+
 // ───── editable ─────
 function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub: Submission; late: boolean }) {
   const { data, actions } = useStore();
   const navigate = useNavigate();
   const initial = (sub.data ?? {}) as FormData;
-  const [form, setForm] = useState<FormData>(() => ({
-    scores: initial.scores ?? {},
-    topics: initial.topics ?? HR_TOPICS.map(() => undefined),
-    topicNotes: initial.topicNotes ?? HR_TOPICS.map(() => ""),
-    tests: initial.tests ?? PSYCH_TESTS.map(() => undefined),
-    testNotes: initial.testNotes ?? PSYCH_TESTS.map(() => ""),
-    notes: initial.notes ?? "",
-  }));
+  const set = ITEM_SETS[stage.type];
+  const [form, setForm] = useState<FormData>(() => {
+    const it = readItems(stage.type, initial);
+    return { scores: initial.scores ?? {}, sectionNotes: initial.sectionNotes ?? FORM_SECTIONS.map(() => ""), items: it.items, itemNotes: it.notes, notes: initial.notes ?? "" };
+  });
   const [summary, setSummary] = useState(sub.summary ?? "");
-  const [manualVerdict, setManualVerdict] = useState<Verdict | undefined>(stage.type === "lead" || stage.type === "ceo" ? sub.verdict : undefined);
-  const [overrideVerdict, setOverrideVerdict] = useState<Verdict | undefined>(stage.type === "tech" ? sub.verdict : undefined);
+  const [chosen, setChosen] = useState<Verdict | undefined>(sub.verdict);
   const [savedAt, setSavedAt] = useState<number | undefined>(sub.draftSavedAt);
   const [confirm, setConfirm] = useState(false);
   const [alsoReject, setAlsoReject] = useState(false);
@@ -170,23 +197,18 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
   const { criteria, level } = useMemo(() => techCriteria(c, data), [c, data]);
   const score = stage.type === "tech" ? weightedScore(criteria, form.scores ?? {}) : null;
   const scoredCount = criteria.filter((cr) => form.scores?.[cr.id] != null).length;
+  const items = form.items ?? [];
+  const itemNotes = form.itemNotes ?? [];
+  const decided = items.filter(Boolean).length;
+  const usedSections = FORM_SECTIONS.map((_, si) => criteria.some((cr) => cr.section === si));
 
-  // derived verdicts
-  const autoVerdict: Verdict | undefined = (() => {
-    if (stage.type === "tech") return score == null ? undefined : techVerdictFor(score);
-    if (stage.type === "hr") {
-      const t = form.topics ?? [];
-      if (t.some((x) => !x)) return undefined;
-      return t.includes("reject") ? "reject" : t.includes("more") ? "more" : "approve";
-    }
-    if (stage.type === "psych") {
-      const t = form.tests ?? [];
-      if (t.some((x) => !x)) return undefined;
-      return t.includes("unfit") ? "reject" : "approve";
-    }
-    return manualVerdict;
+  // suggestion from the checklist or score; the evaluator always confirms the stage result
+  const suggested: Verdict | undefined = (() => {
+    if (stage.type === "tech") return score == null || scoredCount < criteria.length ? undefined : techVerdictFor(score);
+    if (!set || items.some((x) => !x)) return undefined;
+    return items.includes("reject") ? "reject" : "approve";
   })();
-  const verdict = stage.type === "tech" ? overrideVerdict ?? autoVerdict : autoVerdict;
+  const verdict = chosen ?? (stage.type === "hr" || stage.type === "psych" ? suggested : undefined);
 
   // autosave draft
   useEffect(() => {
@@ -195,26 +217,25 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
       return;
     }
     const t = window.setTimeout(() => {
-      actions.saveDraft(c.id, stage.id, { data: form as Record<string, unknown>, summary, verdict, score: score ?? undefined });
+      actions.saveDraft(c.id, stage.id, { data: form as Record<string, unknown>, summary, verdict: chosen, score: score ?? undefined });
       setSavedAt(Date.now());
     }, 900);
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, summary, manualVerdict, overrideVerdict]);
+  }, [form, summary, chosen]);
 
   // validation
   const problems: string[] = [];
-  if (stage.type === "tech" && scoredCount < criteria.length) problems.push(`${faNum(criteria.length - scoredCount)} معیار هنوز امتیاز ندارد.`);
-  if (stage.type === "hr") {
-    const left = (form.topics ?? []).filter((x) => !x).length;
-    if (left) problems.push(`${faNum(left)} موضوع هنوز پاسخ ندارد.`);
-    if ((form.topics ?? []).some((x, i) => x && x !== "accept" && !form.topicNotes?.[i]?.trim())) problems.push("برای موضوع‌های بدون پذیرش، توضیح بنویسید.");
+  if (stage.type === "tech") {
+    if (scoredCount < criteria.length) problems.push(`${faNum(criteria.length - scoredCount)} معیار هنوز امتیاز ندارد.`);
+    if (usedSections.some((u, si) => u && !form.sectionNotes?.[si]?.trim())) problems.push("برای هر بخش توضیح کوتاه بنویسید.");
   }
-  if (stage.type === "psych") {
-    if ((form.tests ?? []).some((x) => !x)) problems.push("نتیجه همه آزمون‌ها را مشخص کنید.");
-    if ((form.tests ?? []).some((x, i) => x === "unfit" && !form.testNotes?.[i]?.trim())) problems.push("برای نتیجه «نامناسب» دلیل بنویسید.");
+  if (set) {
+    const left = items.filter((x) => !x).length;
+    if (left) problems.push(`${faNum(left)} مورد هنوز پذیرش یا رد نشده است.`);
+    if (set.list.some((_, i) => !itemNotes[i]?.trim())) problems.push("برای هر مورد دلیل تصمیم را بنویسید.");
   }
-  if ((stage.type === "lead" || stage.type === "ceo") && !manualVerdict) problems.push("نتیجه مصاحبه را انتخاب کنید.");
+  if (!verdict) problems.push("نتیجه این مرحله را انتخاب کنید.");
   if (!summary.trim()) problems.push("خلاصه نتیجه را بنویسید.");
 
   const trySubmit = () => {
@@ -244,29 +265,23 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
   };
 
   const setF = (p: Partial<FormData>) => setForm((x) => ({ ...x, ...p }));
-  const progress =
-    stage.type === "tech"
-      ? { done: scoredCount, total: criteria.length, label: "معیار" }
-      : stage.type === "hr"
-        ? { done: (form.topics ?? []).filter(Boolean).length, total: HR_TOPICS.length, label: "موضوع" }
-        : stage.type === "psych"
-          ? { done: (form.tests ?? []).filter(Boolean).length, total: PSYCH_TESTS.length, label: "آزمون" }
-          : null;
+  const progress = stage.type === "tech" ? { done: scoredCount, total: criteria.length, label: "معیار" } : set ? { done: decided, total: set.list.length, label: "مورد" } : null;
+  const color = STAGE_COLOR[stage.type];
 
   const aside = (
     <div className="space-y-4 lg:sticky lg:top-20">
       <Card className="p-5">
         {stage.type === "tech" ? (
           <div className="flex flex-col items-center text-center">
-            <ScoreRing value={score} size={148} stroke={12} color={scoreColor(score)} sub={<span className="text-[12px] text-muted-foreground">از ۱۰۰</span>} />
+            <ScoreRing value={score} size={140} stroke={11} color={scoreColor(score)} sub={<span className="text-[12px] text-muted-foreground">از ۱۰۰</span>} />
             <p className="mt-3 text-[13px] text-muted-foreground">
               {faNum(scoredCount)} از {faNum(criteria.length)} معیار
             </p>
             {score != null && (
               <div className="mt-3 w-full space-y-2 rounded-xl bg-muted/60 p-3 text-start text-[13px]">
-                <div className="flex justify-between">
-                  <span className="text-muted-foreground">نتیجه پیشنهادی</span>
-                  <VerdictBadge type="tech" verdict={autoVerdict} />
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground">پیشنهاد بر اساس امتیاز</span>
+                  {suggested ? <VerdictBadge type="tech" verdict={suggested} /> : <span className="text-muted-foreground">بعد از امتیاز همه معیارها</span>}
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">سطح پیشنهادی</span>
@@ -274,9 +289,6 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
                 </div>
               </div>
             )}
-            <p className="mt-3 text-[12px] leading-6 text-muted-foreground">
-              {faNum(TECH_THRESHOLDS.approve)} و بالاتر: تأیید · {faNum(TECH_THRESHOLDS.training)} تا {faNum(TECH_THRESHOLDS.approve - 1)}: نیاز به آموزش · زیر {faNum(TECH_THRESHOLDS.training)}: رد
-            </p>
           </div>
         ) : (
           <div>
@@ -290,7 +302,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
                     {faNum(progress.done)} از {faNum(progress.total)} {progress.label}
                   </span>
                 </div>
-                <ProgressBar value={(progress.done / progress.total) * 100} color={STAGE_COLOR[stage.type]} />
+                <ProgressBar value={(progress.done / Math.max(1, progress.total)) * 100} color={color} />
               </div>
             )}
           </div>
@@ -305,7 +317,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
       {late && (
         <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive-subtle/50 p-3 text-[13px] text-destructive-text">
           <Icon icon={Danger} size={18} variant="Bold" className="mt-0.5 shrink-0" />
-          مهلت ثبت این مرحله گذشته است. مرحله بعد منتظر نتیجه شماست.
+          مهلت ۳ روزه ثبت این مرحله گذشته است. مرحله بعد منتظر نتیجه شماست.
         </div>
       )}
     </div>
@@ -314,43 +326,57 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
   return (
     <Shell c={c} stage={stage} aside={aside}>
       <div className="space-y-5">
-        {stage.type === "tech" && <TechForm criteria={criteria} scores={form.scores ?? {}} onChange={(scores) => setF({ scores })} showErrors={showErrors} />}
-        {stage.type === "hr" && <HrForm form={form} setF={setF} showErrors={showErrors} />}
-        {stage.type === "psych" && <PsychForm form={form} setF={setF} showErrors={showErrors} />}
-        {(stage.type === "lead" || stage.type === "ceo") && (
-          <Card className="p-5" data-invalid={showErrors && !manualVerdict}>
-            <Field label="نتیجه مصاحبه" required error={showErrors && !manualVerdict ? "یکی را انتخاب کنید." : undefined}>
-              <Segmented
-                size="lg"
-                invalid={showErrors && !manualVerdict}
-                value={manualVerdict}
-                onChange={setManualVerdict}
-                options={(["approve", "more", "reject"] as Verdict[]).map((v) => ({
-                  value: v,
-                  label: VERDICT_LABEL[stage.type][v],
-                  tone: v === "approve" ? "success" : v === "reject" ? "danger" : "warning",
-                  icon: <Icon icon={v === "approve" ? TickCircle : v === "reject" ? CloseCircle : InfoCircle} size={16} variant="Bold" />,
-                }))}
-              />
-            </Field>
-            <Field label="یادداشت‌های مصاحبه" htmlFor="notes" className="mt-4" hint="فقط برای مدیرعامل و خود شما دیده می‌شود.">
-              <Textarea id="notes" rows={5} value={form.notes} onChange={(e) => setF({ notes: e.target.value })} />
-            </Field>
-            {stage.type === "ceo" && <p className="mt-3 text-[12.5px] leading-6 text-muted-foreground">نتیجه این مصاحبه با تصمیم نهایی فرق دارد. تصمیم نهایی را بعد از ثبت همه مراحل، در پرونده متقاضی ثبت می‌کنید.</p>}
-          </Card>
+        {(stage.type === "lead" || stage.type === "ceo") && <PreviousStages c={c} stage={stage} />}
+
+        {stage.type === "tech" && <TechForm criteria={criteria} form={form} setF={setF} showErrors={showErrors} />}
+        {set && (
+          <DecisionList
+            title={set.title}
+            hint={set.hint}
+            list={set.list}
+            items={items}
+            notes={itemNotes}
+            showErrors={showErrors}
+            onItem={(i, v) => setF({ items: set.list.map((_, k) => (k === i ? v : items[k])) })}
+            onNote={(i, v) => setF({ itemNotes: set.list.map((_, k) => (k === i ? v : itemNotes[k] ?? "")) })}
+            onAcceptAll={() => setF({ items: set.list.map(() => "accept") })}
+          />
         )}
 
-        {stage.type === "tech" && autoVerdict && (
-          <Card className="p-5">
-            <Field label="نتیجه نهایی شما" hint={overrideVerdict && overrideVerdict !== autoVerdict ? "نتیجه را با امتیاز متفاوت انتخاب کرده‌اید. دلیلش را در خلاصه بنویسید." : "بر اساس امتیاز پیشنهاد شده است. در صورت نیاز تغییرش دهید."}>
-              <Segmented
-                value={verdict}
-                onChange={setOverrideVerdict}
-                options={(["approve", "training", "reject"] as Verdict[]).map((v) => ({ value: v, label: VERDICT_LABEL.tech[v], tone: v === "approve" ? "success" : v === "reject" ? "danger" : "warning" }))}
-              />
+        <Card className="p-5" data-invalid={showErrors && !verdict}>
+          <Field
+            label="نتیجه این مرحله"
+            required
+            error={showErrors && !verdict ? "یکی را انتخاب کنید." : undefined}
+            hint={
+              suggested && chosen && chosen !== suggested
+                ? "نتیجه را متفاوت با پیشنهاد فرم انتخاب کرده‌اید. دلیلش را در خلاصه بنویسید."
+                : suggested
+                  ? `پیشنهاد فرم: ${VERDICT_LABEL[stage.type][suggested]}. در صورت نیاز تغییرش دهید.`
+                  : stage.type === "ceo"
+                    ? "این نتیجه مصاحبه شماست. تصمیم نهایی را بعد از ثبت همه مراحل در پرونده متقاضی ثبت می‌کنید."
+                    : undefined
+            }
+          >
+            <Segmented
+              size="lg"
+              invalid={showErrors && !verdict}
+              value={verdict}
+              onChange={setChosen}
+              options={VERDICT_OPTIONS[stage.type].map((v) => ({
+                value: v,
+                label: VERDICT_LABEL[stage.type][v] ?? v,
+                tone: verdictToneOf(v),
+                icon: <Icon icon={verdictIcon(v)} size={16} variant="Bold" />,
+              }))}
+            />
+          </Field>
+          {(stage.type === "lead" || stage.type === "ceo") && (
+            <Field label="یادداشت‌های مصاحبه" htmlFor="notes" className="mt-4" hint="اختیاری. فقط برای مدیرعامل و خود شما دیده می‌شود.">
+              <Textarea id="notes" rows={3} value={form.notes} onChange={(e) => setF({ notes: e.target.value })} />
             </Field>
-          </Card>
-        )}
+          )}
+        </Card>
 
         <Card className="p-5" data-invalid={showErrors && !summary.trim()}>
           <Field
@@ -358,7 +384,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
             htmlFor="summary"
             required
             error={showErrors && !summary.trim() ? "خلاصه نتیجه را بنویسید." : undefined}
-            hint="این خلاصه برای همه ارزیاب‌ها و مدیرعامل نمایش داده می‌شود."
+            hint="برای همه ارزیاب‌ها و مدیرعامل نمایش داده می‌شود."
             aside={<span className={cn("text-[12px] tabular-nums", summary.length > SUMMARY_MAX - 15 ? "text-warning" : "text-muted-foreground")}>{faNum(summary.length)}/{faNum(SUMMARY_MAX)}</span>}
           >
             <Textarea id="summary" rows={2} maxLength={SUMMARY_MAX} value={summary} aria-invalid={showErrors && !summary.trim()} onChange={(e) => setSummary(e.target.value)} placeholder="مثلاً: مبانی قوی، در طراحی پایگاه داده نیاز به تمرین دارد." />
@@ -372,7 +398,7 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
               <Icon icon={Save2} size={16} />
               <AnimatePresence mode="wait">
                 <motion.span key={savedAt ?? 0} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="truncate">
-                  {savedAt ? `پیش‌نویس ذخیره شد، ساعت ${faTime(savedAt)}` : "تغییرات به‌طور خودکار ذخیره می‌شود"}
+                  {savedAt ? "پیش‌نویس ذخیره شد" : "تغییرات به‌طور خودکار ذخیره می‌شود"}
                 </motion.span>
               </AnimatePresence>
             </span>
@@ -415,13 +441,11 @@ function EditableForm({ c, stage, sub, late }: { c: Candidate; stage: Stage; sub
   );
 }
 
-function TechForm({ criteria, scores, onChange, showErrors }: { criteria: Criterion[]; scores: Record<string, number>; onChange: (s: Record<string, number>) => void; showErrors: boolean }) {
+function TechForm({ criteria, form, setF, showErrors }: { criteria: Criterion[]; form: FormData; setF: (p: Partial<FormData>) => void; showErrors: boolean }) {
+  const scores = form.scores ?? {};
+  const notes = form.sectionNotes ?? FORM_SECTIONS.map(() => "");
   if (!criteria.length) {
-    return (
-      <Card className="p-6 text-center text-[13.5px] text-muted-foreground">
-        فرم ارزیابی این موقعیت معیاری برای این سطح ندارد. با منابع انسانی هماهنگ کنید.
-      </Card>
-    );
+    return <Card className="p-6 text-center text-[13.5px] text-muted-foreground">فرم ارزیابی این موقعیت معیاری ندارد. با منابع انسانی هماهنگ کنید.</Card>;
   }
   return (
     <>
@@ -429,48 +453,41 @@ function TechForm({ criteria, scores, onChange, showErrors }: { criteria: Criter
         const list = criteria.filter((cr) => cr.section === si);
         if (!list.length) return null;
         const done = list.filter((cr) => scores[cr.id] != null).length;
+        const noteMissing = showErrors && !notes[si]?.trim();
         return (
           <Card key={title}>
-            <CardHeader title={title} action={<span className="text-[12.5px] text-muted-foreground">{faNum(done)} از {faNum(list.length)}</span>} />
+            <div className="flex items-center gap-2 px-5 pt-4 pb-3">
+              <h2 className="text-[15px] font-bold">{title}</h2>
+              <InfoTip>{FORM_SECTION_INFO[si]}</InfoTip>
+              <span className="ms-auto text-[12.5px] text-muted-foreground tabular-nums">
+                {faNum(done)} از {faNum(list.length)}
+              </span>
+            </div>
             <ul className="divide-y divide-border border-t border-border">
               {list.map((cr) => {
                 const v = scores[cr.id];
                 const missing = showErrors && v == null;
                 return (
-                  <li key={cr.id} className={cn("px-5 py-4", missing && "bg-destructive-subtle/30")} data-invalid={missing}>
-                    <div className="mb-2.5 flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="text-[14px] font-medium">{cr.title}</p>
-                        {cr.description && <p className="text-[12.5px] text-muted-foreground">{cr.description}</p>}
-                      </div>
-                      <span className="flex items-center gap-1.5">
-                        <Badge tone="outline">وزن {faNum(cr.weight)}</Badge>
-                        {cr.level !== "all" && <Badge tone="neutral">از {levelFa(cr.level)}</Badge>}
-                      </span>
+                  <li key={cr.id} className={cn("grid items-center gap-x-6 gap-y-1 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]", missing && "bg-destructive-subtle/30")} data-invalid={missing}>
+                    <div className="min-w-0">
+                      <p className="flex flex-wrap items-baseline gap-x-2 text-[14px] font-medium">
+                        <span dir="auto">{cr.title}</span>
+                        <span className="text-[11.5px] font-normal text-muted-foreground">وزن {faNum(cr.weight)}</span>
+                      </p>
+                      {cr.description && <p className="text-[12.5px] text-muted-foreground">{cr.description}</p>}
                     </div>
-                    <div className="grid grid-cols-11 gap-1" role="radiogroup" aria-label={`امتیاز ${cr.title}`}>
-                      {Array.from({ length: 11 }, (_, n) => {
-                        const on = v === n;
-                        const color = n >= 7 ? "var(--success)" : n >= 4 ? "var(--warning)" : "var(--destructive)";
-                        return (
-                          <button
-                            key={n}
-                            type="button"
-                            role="radio"
-                            aria-checked={on}
-                            onClick={() => onChange({ ...scores, [cr.id]: n })}
-                            className={cn("relative h-9 rounded-lg border text-[13px] font-medium transition-all hover:-translate-y-px", on ? "border-transparent text-white shadow-sm" : "border-border bg-card hover:border-border-strong", v != null && n < v && !on && "bg-muted")}
-                            style={on ? { background: color } : undefined}
-                          >
-                            {faNum(n)}
-                          </button>
-                        );
-                      })}
-                    </div>
+                    <RangeSlider aria-label={`امتیاز ${cr.title}`} min={1} max={10} value={v} invalid={missing} color={v == null ? undefined : scoreColor(v * 10)} onChange={(n) => setF({ scores: { ...scores, [cr.id]: n } })} />
                   </li>
                 );
               })}
             </ul>
+            <div className="border-t border-border px-5 py-4" data-invalid={noteMissing}>
+              <label htmlFor={`sec-note-${si}`} className="mb-1.5 flex items-center gap-1 text-[13px] font-medium">
+                چرا این امتیازها؟<span className="text-destructive-text">*</span>
+              </label>
+              <Textarea id={`sec-note-${si}`} rows={2} aria-invalid={noteMissing} value={notes[si] ?? ""} onChange={(e) => setF({ sectionNotes: FORM_SECTIONS.map((_, k) => (k === si ? e.target.value : notes[k] ?? "")) })} placeholder="نقاط قوت و ضعف متقاضی در این بخش را کوتاه بنویسید." />
+              {noteMissing && <p className="mt-1 text-[12.5px] text-destructive-text">توضیح این بخش را بنویسید.</p>}
+            </div>
           </Card>
         );
       })}
@@ -478,59 +495,148 @@ function TechForm({ criteria, scores, onChange, showErrors }: { criteria: Criter
   );
 }
 
-function HrForm({ form, setF, showErrors }: { form: FormData; setF: (p: Partial<FormData>) => void; showErrors: boolean }) {
-  const topics = form.topics ?? [];
-  const notes = form.topicNotes ?? [];
+function DecisionList({
+  title,
+  hint,
+  list,
+  items,
+  notes,
+  showErrors,
+  onItem,
+  onNote,
+  onAcceptAll,
+}: {
+  title: string;
+  hint: string;
+  list: string[];
+  items: (ItemDecision | undefined)[];
+  notes: string[];
+  showErrors: boolean;
+  onItem: (i: number, v: ItemDecision) => void;
+  onNote: (i: number, v: string) => void;
+  onAcceptAll: () => void;
+}) {
   return (
     <Card>
       <CardHeader
-        title="الزامات همکاری"
-        description="هر موضوع را با متقاضی مرور کنید و پاسخ او را ثبت کنید."
+        title={title}
+        description={hint}
         action={
-          <Button size="sm" variant="secondary" onClick={() => setF({ topics: topics.map((t) => t ?? "accept") })} disabled={topics.every(Boolean)}>
-            <Icon icon={TickCircle} size={16} />
-            بقیه را پذیرفت
-          </Button>
+          <Tooltip content="همه موارد «پذیرش» می‌شوند. دلیل هر مورد را همچنان باید بنویسید.">
+            <Button size="sm" variant="secondary" onClick={onAcceptAll} disabled={items.every((x) => x === "accept")}>
+              <Icon icon={TickCircle} size={16} />
+              پذیرش همه
+            </Button>
+          </Tooltip>
         }
       />
       <ul className="divide-y divide-border border-t border-border">
-        {HR_TOPICS.map((title, i) => {
-          const v = topics[i];
+        {list.map((t, i) => {
+          const v = items[i];
           const missing = showErrors && !v;
-          const noteMissing = showErrors && v && v !== "accept" && !notes[i]?.trim();
+          const noteMissing = showErrors && !notes[i]?.trim();
           return (
-            <li key={title} className={cn("px-5 py-4", (missing || noteMissing) && "bg-destructive-subtle/30")} data-invalid={!!(missing || noteMissing)}>
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <li key={t} className={cn("px-5 py-4", (missing || noteMissing) && "bg-destructive-subtle/25")} data-invalid={!!(missing || noteMissing)}>
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-[14px] font-medium">
-                  <span className="me-2 text-muted-foreground">{faNum(i + 1)}.</span>
-                  {title}
+                  <span className="me-2 text-muted-foreground tabular-nums">{faNum(i + 1)}.</span>
+                  {t}
                 </p>
-                <Segmented<HrAnswer>
-                  size="sm"
-                  className="md:w-[330px]"
-                  value={v}
-                  invalid={missing}
-                  onChange={(x) => setF({ topics: topics.map((t, k) => (k === i ? x : t)) })}
-                  options={[
-                    { value: "accept", label: "پذیرفت", tone: "success" },
-                    { value: "more", label: "نیاز به توضیح", tone: "warning" },
-                    { value: "reject", label: "نپذیرفت", tone: "danger" },
-                  ]}
-                />
+                <div className="flex shrink-0 gap-1.5" role="radiogroup" aria-label={t}>
+                  {(["accept", "reject"] as ItemDecision[]).map((d) => {
+                    const on = v === d;
+                    const tone = d === "accept" ? "var(--success)" : "var(--destructive)";
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        role="radio"
+                        aria-checked={on}
+                        onClick={() => onItem(i, d)}
+                        className={cn(
+                          "flex h-9 min-w-24 items-center justify-center gap-1.5 rounded-lg border px-3 text-[13px] font-medium transition-[background-color,border-color,color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
+                          on ? "border-transparent" : cn("bg-card text-muted-foreground hover:text-foreground", missing ? "border-destructive/50" : "border-border hover:border-border-strong"),
+                        )}
+                        style={on ? { background: `color-mix(in oklab, ${tone} 14%, var(--card))`, color: `color-mix(in oklab, ${tone} 80%, var(--foreground))`, boxShadow: `inset 0 0 0 1px color-mix(in oklab, ${tone} 45%, transparent)` } : undefined}
+                      >
+                        <Icon icon={d === "accept" ? TickCircle : CloseCircle} size={16} variant={on ? "Bold" : "Linear"} />
+                        {ITEM_DECISION[d]}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
+              <Textarea
+                className="mt-3 min-h-0"
+                rows={1}
+                aria-label={`دلیل تصمیم برای ${t}`}
+                aria-invalid={noteMissing}
+                placeholder={v === "reject" ? "چرا رد؟ متقاضی با کدام بخش موافق نبود یا کجا کم داشت؟" : "چرا؟ دلیل تصمیمتان را کوتاه بنویسید."}
+                value={notes[i] ?? ""}
+                onChange={(e) => onNote(i, e.target.value)}
+              />
+              {noteMissing && <p className="mt-1 text-[12.5px] text-destructive-text">دلیل این مورد را بنویسید.</p>}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
+/** Lead and CEO see what earlier evaluators found before giving their own verdict. */
+function PreviousStages({ c, stage }: { c: Candidate; stage: Stage }) {
+  const { data } = useStore();
+  const idx = c.stages.findIndex((s) => s.id === stage.id);
+  const prev = c.stages.slice(0, idx).filter((s) => !s.cancelled);
+  const [open, setOpen] = useState<string | null>(null);
+  if (!prev.length) return null;
+  return (
+    <Card>
+      <CardHeader title="نتیجه مراحل قبل" description="پیش از ثبت نظر خود، نتیجه ارزیاب‌های قبلی را مرور کنید. برای جزئیات روی هر مرحله بزنید." icon={<Icon icon={DocumentText} size={18} />} />
+      <ul className="divide-y divide-border border-t border-border">
+        {prev.map((s) => {
+          const subs = s.submissions.filter((x) => x.submittedAt);
+          const isOpen = open === s.id;
+          return (
+            <li key={s.id}>
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(isOpen ? null : s.id)}
+                className="flex w-full items-center gap-3 px-5 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
+              >
+                <StageChip type={s.type} className="w-36 shrink-0" />
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  {subs.length ? (
+                    subs.map((x) => (
+                      <span key={x.userId} className="flex min-w-0 items-center gap-1.5">
+                        <Avatar name={data.employees.find((e) => e.id === x.userId)?.name ?? "؟"} size={22} />
+                        <VerdictBadge type={s.type} verdict={x.verdict} />
+                        {x.score != null && <span className="text-[12px] text-muted-foreground tabular-nums">{faNum(x.score)}</span>}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[12.5px] text-muted-foreground">ثبت نشده</span>
+                  )}
+                </span>
+                <Icon icon={ArrowDown2} size={16} className={cn("shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+              </button>
               <AnimatePresence initial={false}>
-                {v && v !== "accept" && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                    <Textarea
-                      className="mt-3"
-                      rows={2}
-                      aria-label={`توضیح ${title}`}
-                      aria-invalid={!!noteMissing}
-                      placeholder={v === "reject" ? "متقاضی با کدام بخش موافق نبود؟" : "چه چیزی نیاز به توضیح بیشتر دارد؟"}
-                      value={notes[i] ?? ""}
-                      onChange={(e) => setF({ topicNotes: notes.map((n, k) => (k === i ? e.target.value : n)) })}
-                    />
-                    {noteMissing && <p className="mt-1 text-[12.5px] text-destructive-text">توضیح این مورد را بنویسید.</p>}
+                {isOpen && (
+                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
+                    <div className="space-y-3 px-5 pb-4">
+                      {subs.map((x) => (
+                        <div key={x.userId} className="rounded-xl bg-muted/50 p-3 text-[13px]">
+                          <p className="text-[12px] text-muted-foreground">
+                            {data.employees.find((e) => e.id === x.userId)?.name} · {faDate(x.submittedAt!)}
+                          </p>
+                          <p className="mt-1 leading-6">{x.summary || "خلاصه‌ای ثبت نشده است."}</p>
+                          <SubmissionDetails c={c} type={s.type} d={(x.data ?? {}) as FormData} compact />
+                        </div>
+                      ))}
+                      {!subs.length && <p className="text-[13px] text-muted-foreground">ارزیاب این مرحله هنوز نتیجه‌ای ثبت نکرده است.</p>}
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -542,46 +648,57 @@ function HrForm({ form, setF, showErrors }: { form: FormData; setF: (p: Partial<
   );
 }
 
-function PsychForm({ form, setF, showErrors }: { form: FormData; setF: (p: Partial<FormData>) => void; showErrors: boolean }) {
-  const tests = form.tests ?? [];
-  const notes = form.testNotes ?? [];
-  return (
-    <Card>
-      <CardHeader title="آزمون‌های روان‌شناختی" description="نتیجه هر آزمون را نسبت به این موقعیت مشخص کنید." />
-      <ul className="divide-y divide-border border-t border-border">
-        {PSYCH_TESTS.map((title, i) => {
-          const v = tests[i];
-          const missing = showErrors && !v;
-          const noteMissing = showErrors && v === "unfit" && !notes[i]?.trim();
-          return (
-            <li key={title} className={cn("px-5 py-4", (missing || noteMissing) && "bg-destructive-subtle/30")} data-invalid={!!(missing || noteMissing)}>
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[14px] font-medium">{title}</p>
-                <Segmented<"fit" | "unfit">
-                  size="sm"
-                  className="sm:w-[260px]"
-                  value={v}
-                  invalid={missing}
-                  onChange={(x) => setF({ tests: tests.map((t, k) => (k === i ? x : t)) })}
-                  options={[
-                    { value: "fit", label: "مناسب", tone: "success" },
-                    { value: "unfit", label: "نامناسب", tone: "danger" },
-                  ]}
-                />
-              </div>
-              <AnimatePresence initial={false}>
-                {v === "unfit" && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                    <Textarea className="mt-3" rows={2} aria-label={`دلیل ${title}`} aria-invalid={!!noteMissing} placeholder="دلیل نامناسب بودن برای این موقعیت" value={notes[i] ?? ""} onChange={(e) => setF({ testNotes: notes.map((n, k) => (k === i ? e.target.value : n)) })} />
-                    {noteMissing && <p className="mt-1 text-[12.5px] text-destructive-text">دلیل را بنویسید.</p>}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </li>
-          );
-        })}
+function DecisionMark({ v }: { v?: ItemDecision }) {
+  if (!v) return <span className="text-muted-foreground">—</span>;
+  return <Badge tone={v === "accept" ? "success" : "danger"}>{ITEM_DECISION[v]}</Badge>;
+}
+
+/** Item-level answers of a submitted form. */
+function SubmissionDetails({ c, type, d, compact }: { c: Candidate; type: StageType; d: FormData; compact?: boolean }) {
+  const { data } = useStore();
+  const { criteria } = techCriteria(c, data);
+  const set = ITEM_SETS[type];
+  const it = readItems(type, d);
+  const hasItems = !!set && it.items.some(Boolean);
+  if (type === "tech" && d.scores) {
+    return (
+      <ul className={cn("divide-y divide-border", compact ? "mt-2 border-t border-border" : "")}>
+        {criteria.map((cr) => (
+          <li key={cr.id} className={cn("flex items-center gap-3 text-[13px]", compact ? "py-1.5" : "px-5 py-2.5")}>
+            <span className="min-w-0 flex-1 truncate" dir="auto">
+              {cr.title}
+            </span>
+            <span className="w-24">
+              <ProgressBar value={((d.scores?.[cr.id] ?? 0) / 10) * 100} />
+            </span>
+            <b className="w-6 text-end tabular-nums">{d.scores?.[cr.id] != null ? faNum(d.scores[cr.id]) : "—"}</b>
+          </li>
+        ))}
+        {d.sectionNotes?.some(Boolean) &&
+          FORM_SECTIONS.map((t, si) =>
+            d.sectionNotes?.[si] ? (
+              <li key={t} className={cn("text-[12.5px]", compact ? "py-1.5" : "px-5 py-2.5")}>
+                <span className="font-medium">{t}: </span>
+                <span className="text-muted-foreground">{d.sectionNotes[si]}</span>
+              </li>
+            ) : null,
+          )}
       </ul>
-    </Card>
+    );
+  }
+  if (!hasItems || !set) return null;
+  return (
+    <ul className={cn("divide-y divide-border", compact ? "mt-2 border-t border-border" : "")}>
+      {set.list.map((t, i) => (
+        <li key={t} className={cn("text-[13px]", compact ? "py-1.5" : "px-5 py-3")}>
+          <div className="flex items-center justify-between gap-2">
+            <span>{t}</span>
+            <DecisionMark v={it.items[i]} />
+          </div>
+          {it.notes[i] && <p className="mt-0.5 text-[12.5px] text-muted-foreground">{it.notes[i]}</p>}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -590,7 +707,8 @@ function ReadOnly({ c, stage, sub }: { c: Candidate; stage: Stage; sub: Submissi
   const { data } = useStore();
   const who = data.employees.find((e) => e.id === sub.userId);
   const d = (sub.data ?? {}) as FormData;
-  const { criteria } = techCriteria(c, data);
+  const details = <SubmissionDetails c={c} type={stage.type} d={d} />;
+  const hasDetails = !!(d.scores || d.items || d.topics || d.tests);
   return (
     <Shell c={c} stage={stage}>
       <div className="space-y-5">
@@ -598,7 +716,7 @@ function ReadOnly({ c, stage, sub }: { c: Candidate; stage: Stage; sub: Submissi
           <Avatar name={who?.name ?? "؟"} size={40} />
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-bold">{who?.name}</p>
-            <p className="text-[12.5px] text-muted-foreground">ثبت {faDate(sub.submittedAt!)}، ساعت {faTime(sub.submittedAt!)}</p>
+            <p className="text-[12.5px] text-muted-foreground">ثبت {faDate(sub.submittedAt!)}</p>
           </div>
           {sub.score != null && <Badge tone="outline">امتیاز {faNum(sub.score)} از ۱۰۰</Badge>}
           <VerdictBadge type={stage.type} verdict={sub.verdict} />
@@ -611,59 +729,14 @@ function ReadOnly({ c, stage, sub }: { c: Candidate; stage: Stage; sub: Submissi
           <p className="text-[12.5px] font-medium text-muted-foreground">خلاصه نتیجه</p>
           <p className="mt-1 text-[14px] leading-7">{sub.summary || "—"}</p>
         </Card>
-        {stage.type === "tech" && d.scores && (
-          <Card>
-            <CardHeader title="امتیاز معیارها" icon={<Icon icon={DocumentText} size={18} />} />
-            <ul className="divide-y divide-border border-t border-border">
-              {criteria.map((cr) => (
-                <li key={cr.id} className="flex items-center gap-3 px-5 py-2.5 text-[13.5px]">
-                  <span className="flex-1">{cr.title}</span>
-                  <span className="w-24"><ProgressBar value={((d.scores?.[cr.id] ?? 0) / 10) * 100} /></span>
-                  <b className="w-8 text-end">{d.scores?.[cr.id] != null ? faNum(d.scores[cr.id]) : "—"}</b>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-        {stage.type === "hr" && d.topics && (
-          <Card>
-            <ul className="divide-y divide-border">
-              {HR_TOPICS.map((t, i) => (
-                <li key={t} className="px-5 py-3 text-[13.5px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span>{t}</span>
-                    <Badge tone={d.topics?.[i] === "accept" ? "success" : d.topics?.[i] === "reject" ? "danger" : "warning"}>{d.topics?.[i] === "accept" ? "پذیرفت" : d.topics?.[i] === "reject" ? "نپذیرفت" : "نیاز به توضیح"}</Badge>
-                  </div>
-                  {d.topicNotes?.[i] && <p className="mt-1 text-muted-foreground">{d.topicNotes[i]}</p>}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-        {stage.type === "psych" && d.tests && (
-          <Card>
-            <ul className="divide-y divide-border">
-              {PSYCH_TESTS.map((t, i) => (
-                <li key={t} className="px-5 py-3 text-[13.5px]">
-                  <div className="flex items-center justify-between">
-                    <span>{t}</span>
-                    <Badge tone={d.tests?.[i] === "fit" ? "success" : "danger"}>{d.tests?.[i] === "fit" ? "مناسب" : "نامناسب"}</Badge>
-                  </div>
-                  {d.testNotes?.[i] && <p className="mt-1 text-muted-foreground">{d.testNotes[i]}</p>}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+        {hasDetails && <Card className="overflow-hidden">{details}</Card>}
         {d.notes && (
           <Card className="p-5">
             <p className="text-[12.5px] font-medium text-muted-foreground">یادداشت‌های مصاحبه</p>
             <p className="mt-1 whitespace-pre-line text-[14px] leading-7">{d.notes}</p>
           </Card>
         )}
-        {!d.scores && !d.topics && !d.tests && !d.notes && (
-          <p className="text-center text-[13px] text-muted-foreground">جزئیات فرم این مرحله در داده نمونه ثبت نشده و فقط خلاصه موجود است.</p>
-        )}
+        {!hasDetails && !d.notes && <p className="text-center text-[13px] text-muted-foreground">جزئیات فرم این مرحله در داده نمونه ثبت نشده و فقط خلاصه موجود است.</p>}
         <div className="flex justify-center">
           <StageChip type={stage.type} />
         </div>

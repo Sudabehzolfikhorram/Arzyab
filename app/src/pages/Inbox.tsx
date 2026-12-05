@@ -1,54 +1,47 @@
-import { Add, ArrowLeft2, ArrowRight2, Calendar1, Clock, Lock, Notification, TaskSquare, Trash, TickCircle, Profile2User, Judge } from "iconsax-react";
+import { Add, ArrowLeft, ArrowLeft2, ArrowRight2, Judge, Lock, Notification, Timer1, Trash, TickCircle } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
-import { StageChip, StageStatusBadge } from "@/components/domain";
+import { EVENT_KIND_LABEL, useCalendarEvents, type CalEvent, type CalEventKind } from "@/components/calendar";
 import { Icon } from "@/components/ui/icon";
-import { jalaliToDate, Tabs, DatePicker, Segmented } from "@/components/ui/controls";
+import { jalaliToDate, DatePicker, Segmented } from "@/components/ui/controls";
 import { Dialog, DialogClose, Select, Tooltip } from "@/components/ui/overlays";
-import { Badge, Button, Card, EmptyState, Field, Input, PageHeader } from "@/components/ui/primitives";
-import { candidateName, isStageSubmitted, ledTeamIds, taskBucket, tasksFor, visibleCandidates, type Task } from "@/data/logic";
-import { STAGE_COLOR, STAGE_SHORT } from "@/data/meta";
-import type { Reminder, StageType } from "@/data/types";
-import { DAY, daysBetween, dueLabel, faDate, faDayMonth, faNum, jalaliParts, persianWeekIndex, startOfToday } from "@/lib/fa";
+import { Avatar, Badge, Button, Card, EmptyState, Field, Input, PageHeader } from "@/components/ui/primitives";
+import { candidateName, taskBucket, tasksFor, type Task } from "@/data/logic";
+import { STAGE_COLOR, STAGE_LABEL, STAGE_SHORT } from "@/data/meta";
+import type { Reminder } from "@/data/types";
+import { DAY, dueLabel, faDate, faDayMonth, faNum, faWeekday, jalaliParts, persianWeekIndex, startOfToday } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 const BUCKETS: { id: ReturnType<typeof taskBucket>; title: string; hint?: string }[] = [
-  { id: "late", title: "با تأخیر" },
+  { id: "late", title: "از مهلت گذشته" },
   { id: "today", title: "امروز" },
   { id: "week", title: "این هفته" },
   { id: "later", title: "بعداً" },
-  { id: "waiting", title: "در انتظار مرحله قبل", hint: "وقتی مرحله قبل ثبت شود، این کارها باز می‌شوند." },
+  { id: "waiting", title: "در انتظار مرحله قبل", hint: "بعد از ثبت مرحله قبل باز می‌شوند." },
 ];
 
-type Filter = "all" | "stage" | "decision" | "review";
+const KIND_COLOR: Record<CalEventKind, string> = { interview: "var(--brand)", due: "var(--destructive-text)", reminder: "var(--muted-foreground)" };
+type Filter = "all" | "stage" | "decision";
 
 export function InboxPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = (params.get("tab") === "calendar" ? "calendar" : "tasks") as "tasks" | "calendar";
   const { data } = useStore();
   const me = useMe();
   const tasks = useMemo(() => tasksFor(data, me), [data, me]);
+  const events = useCalendarEvents();
+  const [selected, setSelected] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [reminderOpen, setReminderOpen] = useState(false);
-  const shown = tasks.filter((t) => filter === "all" || t.kind === filter);
   const open = tasks.filter((t) => t.status !== "waiting").length;
-
-  const kinds = new Set(tasks.map((t) => t.kind));
-  const filterOptions: { value: Filter; label: string }[] = [
-    { value: "all", label: "همه" },
-    { value: "stage", label: "مصاحبه‌ها" },
-    ...(kinds.has("decision") || me.roles.includes("ceo") ? [{ value: "decision" as Filter, label: "تصمیم نهایی" }] : []),
-    ...(kinds.has("review") || me.roles.includes("lead") ? [{ value: "review" as Filter, label: "ارزیابی همکاران" }] : []),
-  ];
+  const hasDecisions = tasks.some((t) => t.kind === "decision");
 
   return (
     <div>
       <PageHeader
         title="کارتابل"
-        description={open ? `${faNum(open)} کار منتظر شماست. کارهای با تأخیر بالاتر از بقیه آمده‌اند.` : "کاری منتظر شما نیست."}
+        description={open ? `${faNum(open)} کار منتظر شماست. روی هر روز تقویم بزنید تا کارهای همان روز را ببینید.` : "کاری منتظر شما نیست."}
         actions={
           <Button variant="outline" onClick={() => setReminderOpen(true)}>
             <Icon icon={Add} size={18} />
@@ -56,174 +49,206 @@ export function InboxPage() {
           </Button>
         }
       />
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <Tabs
-          value={tab}
-          onChange={(v) => setParams(v === "calendar" ? { tab: "calendar" } : {}, { replace: true })}
-          tabs={[
-            { value: "tasks", label: "کارها", count: open },
-            { value: "calendar", label: "تقویم" },
-          ]}
-        />
-        {tab === "tasks" && filterOptions.length > 2 && (
-          <Segmented size="sm" value={filter} onChange={setFilter} options={filterOptions} className="w-auto" aria-label="نوع کار" />
-        )}
-      </div>
-
-      <AnimatePresence mode="wait" initial={false}>
-        {tab === "tasks" ? (
-          <motion.div key="tasks" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-            {shown.length === 0 ? (
-              <Card>
-                <EmptyState
-                  icon={<Icon icon={TickCircle} size={26} variant="Bulk" />}
-                  title="کارتابل شما خالی است"
-                  description="هر وقت مصاحبه‌ای به شما سپرده شود یا ارزیابی‌ای سررسید شود، اینجا می‌آید."
-                />
-              </Card>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,1fr)]">
+        <MonthCalendar events={events} selected={selected} onSelect={(d) => setSelected((cur) => (cur === d ? null : d))} />
+        <Card className="overflow-hidden xl:sticky xl:top-20">
+          <AnimatePresence mode="wait" initial={false}>
+            {selected == null ? (
+              <motion.div key="all" initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={{ duration: 0.2 }}>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+                  <div>
+                    <h2 className="text-[15px] font-bold">همه کارهای من</h2>
+                    <p className="text-[12.5px] text-muted-foreground">به ترتیب مهلت ثبت نتیجه</p>
+                  </div>
+                  {hasDecisions && (
+                    <Segmented
+                      size="sm"
+                      value={filter}
+                      onChange={setFilter}
+                      className="w-auto"
+                      aria-label="نوع کار"
+                      options={[
+                        { value: "all", label: "همه" },
+                        { value: "stage", label: "مصاحبه" },
+                        { value: "decision", label: "تصمیم نهایی" },
+                      ]}
+                    />
+                  )}
+                </div>
+                <TaskList tasks={tasks.filter((t) => filter === "all" || t.kind === filter)} />
+              </motion.div>
             ) : (
-              <div className="space-y-6">
-                {BUCKETS.map((b) => {
-                  const list = shown.filter((t) => taskBucket(t) === b.id).sort((a, z) => (a.due ?? 0) - (z.due ?? 0));
-                  if (!list.length) return null;
-                  return (
-                    <section key={b.id} aria-labelledby={`bucket-${b.id}`}>
-                      <div className="mb-2.5 flex items-center gap-2">
-                        <h2 id={`bucket-${b.id}`} className={cn("text-[14px] font-bold", b.id === "late" && "text-destructive-text")}>
-                          {b.title}
-                        </h2>
-                        <span className="rounded-full bg-muted px-2 text-[12px] leading-5 text-muted-foreground">{faNum(list.length)}</span>
-                        {b.hint && <span className="text-[12.5px] text-muted-foreground">{b.hint}</span>}
-                      </div>
-                      <Card className="divide-y divide-border overflow-hidden">
-                        {list.map((t, i) => (
-                          <TaskRow key={t.id} t={t} i={i} />
-                        ))}
-                      </Card>
-                    </section>
-                  );
-                })}
-              </div>
+              <motion.div key={selected} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 8 }} transition={{ duration: 0.2 }}>
+                <DayPanel day={selected} events={events.filter((e) => e.day === selected)} onClose={() => setSelected(null)} onAdd={() => setReminderOpen(true)} />
+              </motion.div>
             )}
-          </motion.div>
-        ) : (
-          <motion.div key="cal" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25 }}>
-            <MonthCalendar onAdd={() => setReminderOpen(true)} />
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <ReminderDialog open={reminderOpen} onOpenChange={setReminderOpen} />
+          </AnimatePresence>
+        </Card>
+      </div>
+      <ReminderDialog open={reminderOpen} onOpenChange={setReminderOpen} initialDate={selected ?? undefined} />
+    </div>
+  );
+}
+
+function TaskList({ tasks }: { tasks: Task[] }) {
+  if (!tasks.length)
+    return <EmptyState icon={<Icon icon={TickCircle} size={26} variant="Bulk" />} title="کارتابل شما خالی است" description="هر وقت مصاحبه‌ای به شما سپرده شود، اینجا می‌آید." />;
+  return (
+    <div className="max-h-[calc(100svh-220px)] space-y-4 overflow-y-auto p-2 pb-3">
+      {BUCKETS.map((b) => {
+        const list = tasks.filter((t) => taskBucket(t) === b.id).sort((a, z) => (a.due ?? 0) - (z.due ?? 0));
+        if (!list.length) return null;
+        return (
+          <section key={b.id} aria-labelledby={`bucket-${b.id}`}>
+            <div className="flex items-center gap-2 px-2 pt-1 pb-1.5">
+              <h3 id={`bucket-${b.id}`} className={cn("text-[12.5px] font-bold", b.id === "late" ? "text-destructive-text" : "text-foreground-alt")}>
+                {b.title}
+              </h3>
+              <span className="rounded-full bg-muted px-1.5 text-[11.5px] leading-5 text-muted-foreground">{faNum(list.length)}</span>
+              {b.hint && <span className="truncate text-[11.5px] text-muted-foreground">{b.hint}</span>}
+            </div>
+            <ul>
+              {list.map((t, i) => (
+                <TaskRow key={t.id} t={t} i={i} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }
 
 function TaskRow({ t, i }: { t: Task; i: number }) {
+  const { data } = useStore();
   const waiting = t.status === "waiting";
   const due = t.due ? dueLabel(t.due) : null;
-  const color = t.stageType ? STAGE_COLOR[t.stageType] : t.kind === "decision" ? "var(--stage-ceo)" : "var(--warning)";
-  const icon = t.kind === "decision" ? Judge : t.kind === "review" ? Profile2User : waiting ? Lock : TaskSquare;
+  const cand = t.candidateId ? data.candidates.find((c) => c.id === t.candidateId) : undefined;
   const body = (
     <>
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in oklab, ${color} 13%, transparent)`, color }}>
-        <Icon icon={icon} size={20} variant="Bulk" />
+      <span className="relative">
+        {cand ? <Avatar name={candidateName(cand)} size={36} /> : <span className="flex size-9 rounded-full bg-muted" />}
+        <span
+          className="absolute -end-0.5 -bottom-0.5 flex size-4 items-center justify-center rounded-full border-2 border-card"
+          style={{ background: t.kind === "decision" ? "var(--stage-ceo)" : t.stageType ? STAGE_COLOR[t.stageType] : "var(--muted-foreground)" }}
+        >
+          {t.kind === "decision" && <Icon icon={Judge} size={8} variant="Bold" className="text-white" />}
+          {waiting && <Icon icon={Lock} size={8} variant="Bold" className="text-white" />}
+        </span>
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14.5px] font-bold">{t.title}</span>
-        <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-muted-foreground">
-          {t.subtitle && <span>{t.subtitle}</span>}
-          {t.interviewDate && (
-            <span className="inline-flex items-center gap-1">
-              <Icon icon={Calendar1} size={14} />
-              مصاحبه {faDate(t.interviewDate)}
-            </span>
-          )}
-          {waiting && t.waitingFor && <span>منتظر ثبت «{t.waitingFor}»</span>}
+        <span className="block truncate text-[14px] font-medium">{cand ? candidateName(cand) : t.title}</span>
+        <span className="block truncate text-[12.5px] text-muted-foreground">
+          {t.kind === "decision" ? "تصمیم نهایی" : t.stageType ? STAGE_LABEL[t.stageType] : ""}
+          {t.interviewDate && t.kind === "stage" ? ` · مصاحبه ${faDayMonth(t.interviewDate)}` : ` · ${t.subtitle}`}
+          {waiting && t.waitingFor ? ` · منتظر «${t.waitingFor}»` : ""}
         </span>
       </span>
-      <span className="hidden shrink-0 items-center gap-2 sm:flex">
-        {t.stageType && <StageChip type={t.stageType} short className="text-[12.5px] text-muted-foreground" />}
-        {t.kind === "stage" && <StageStatusBadge status={t.status as never} />}
-        {t.kind === "decision" && <Badge tone="brand">همه مراحل ثبت شد</Badge>}
-      </span>
+      {t.kind === "decision" && <Badge tone="brand">همه مراحل ثبت شد</Badge>}
       {due && !waiting && (
-        <span className={cn("w-24 shrink-0 text-end text-[12.5px] font-medium", due.tone === "danger" ? "text-destructive-text" : due.tone === "warning" ? "text-warning" : "text-muted-foreground")}>
-          <Icon icon={Clock} size={14} className="me-1 inline-block align-[-2px]" />
-          {due.text}
+        <span className={cn("shrink-0 text-[12px] font-medium", due.tone === "danger" ? "text-destructive-text" : due.tone === "warning" ? "text-warning" : "text-muted-foreground")}>{due.text}</span>
+      )}
+      {!waiting && (
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow-sm transition-[opacity,transform] group-hover:-translate-x-0.5 group-hover:opacity-100 group-focus-visible:opacity-100 dark:text-[#0c0d10]">
+          <Icon icon={ArrowLeft} size={15} />
         </span>
       )}
-      {!waiting && <Icon icon={ArrowLeft2} size={18} className="shrink-0 text-muted-foreground transition-transform group-hover:-translate-x-1" />}
     </>
   );
   return (
-    <motion.div initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.03, duration: 0.3 }}>
+    <motion.li initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 8) * 0.03, duration: 0.25 }}>
       {waiting ? (
         <Tooltip content="این مصاحبه بعد از ثبت مرحله قبل باز می‌شود.">
-          <div className="flex cursor-not-allowed items-center gap-3 px-4 py-3.5 opacity-70">{body}</div>
+          <div className="flex cursor-not-allowed items-center gap-3 rounded-xl px-2.5 py-2.5 opacity-65">{body}</div>
         </Tooltip>
       ) : (
-        <Link to={t.href} className="group flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-accent/60 focus-visible:bg-accent/60 focus-visible:outline-none">
+        <Link to={t.href} className="group flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
           {body}
         </Link>
       )}
-    </motion.div>
+    </motion.li>
   );
 }
 
-// ───── calendar ─────
-type EventKind = "interview" | "due" | "reminder" | "review";
-const EVENT_META: Record<EventKind, { label: string; color: string }> = {
-  interview: { label: "مصاحبه", color: "var(--brand)" },
-  due: { label: "مهلت ثبت نتیجه", color: "var(--destructive-text)" },
-  review: { label: "موعد ارزیابی", color: "var(--warning)" },
-  reminder: { label: "یادآوری", color: "var(--muted-foreground)" },
-};
-
-interface CalEvent {
-  day: number;
-  kind: EventKind;
-  text: string;
-  href?: string;
-  time?: string;
-  color: string;
-  stage?: StageType;
-  reminderId?: string;
+function DayPanel({ day, events, onClose, onAdd }: { day: number; events: CalEvent[]; onClose: () => void; onAdd: () => void }) {
+  const { data, actions } = useStore();
+  const today = startOfToday().getTime();
+  return (
+    <div>
+      <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon-sm" onClick={onClose} aria-label="بازگشت به همه کارها">
+            <Icon icon={ArrowRight2} size={16} />
+          </Button>
+          <div>
+            <p className="text-[12px] text-muted-foreground">{day === today ? "امروز" : faWeekday(day)}</p>
+            <h2 className="text-[15px] font-bold leading-6">{faDate(day)}</h2>
+          </div>
+        </div>
+        <Button size="sm" variant="secondary" onClick={onAdd}>
+          <Icon icon={Add} size={16} />
+          یادآوری
+        </Button>
+      </div>
+      {events.length === 0 ? (
+        <EmptyState title="برای این روز چیزی ثبت نشده است." description="می‌توانید برای این روز یادآوری بگذارید." />
+      ) : (
+        <ul className="space-y-0.5 p-2">
+          {events.map((e, k) => (
+            <motion.li key={e.id} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: k * 0.03 }} className="group relative">
+              <Link to={e.href} className="flex items-center gap-3 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none">
+                {e.kind === "interview" && e.person ? (
+                  <Avatar name={e.person} size={36} />
+                ) : (
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full" style={{ color: KIND_COLOR[e.kind], background: `color-mix(in oklab, ${KIND_COLOR[e.kind]} 12%, transparent)` }}>
+                    <Icon icon={e.kind === "due" ? Timer1 : Notification} size={17} />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14px] font-medium">{e.title}</span>
+                  <span className="flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
+                    {e.stage && <span className="size-1.5 rounded-full" style={{ background: STAGE_COLOR[e.stage] }} />}
+                    {e.kind === "interview" ? STAGE_LABEL[e.stage!] : e.sub}
+                    {e.done && " · ثبت‌شده"}
+                    {!e.mine && e.kind === "interview" && " · ارزیاب دیگر"}
+                  </span>
+                </span>
+                {!e.reminderId && (
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand text-white opacity-0 shadow-sm transition-[opacity,transform] group-hover:-translate-x-0.5 group-hover:opacity-100 dark:text-[#0c0d10]">
+                    <Icon icon={ArrowLeft} size={15} />
+                  </span>
+                )}
+              </Link>
+              {e.reminderId && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="حذف یادآوری"
+                  className="absolute top-1/2 end-2 -translate-y-1/2 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+                  onClick={() => {
+                    const r = data.reminders.find((x) => x.id === e.reminderId);
+                    actions.deleteReminder(e.reminderId!);
+                    toast("یادآوری حذف شد.", { action: r ? { label: "برگرداندن", onClick: () => actions.addReminder(r) } : undefined });
+                  }}
+                >
+                  <Icon icon={Trash} size={16} />
+                </Button>
+              )}
+            </motion.li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
 }
 
-function MonthCalendar({ onAdd }: { onAdd: () => void }) {
-  const { data, actions } = useStore();
-  const me = useMe();
+function MonthCalendar({ events, selected, onSelect }: { events: CalEvent[]; selected: number | null; onSelect: (d: number) => void }) {
   const today = startOfToday();
   const [view, setView] = useState(() => {
     const p = jalaliParts(today);
     return { y: p.year, m: p.month };
   });
-  const [selected, setSelected] = useState<number>(today.getTime());
-  const [kinds, setKinds] = useState<Record<EventKind, boolean>>({ interview: true, due: true, review: true, reminder: true });
-
-  const events = useMemo(() => {
-    const list: CalEvent[] = [];
-    const dayOf = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-    for (const c of visibleCandidates(data, me)) {
-      if (c.decision !== "pending") continue;
-      c.stages.forEach((s) => {
-        if (s.cancelled || isStageSubmitted(s)) return;
-        const mine = s.submissions.some((x) => x.userId === me.id);
-        if (!mine && !me.roles.includes("ceo") && !me.roles.includes("hr")) return;
-        list.push({ day: dayOf(s.interviewDate), kind: "interview", text: `${STAGE_SHORT[s.type]} · ${candidateName(c)}`, href: `/candidates/${c.id}`, time: new Date(s.interviewDate).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }), color: STAGE_COLOR[s.type], stage: s.type });
-      });
-    }
-    tasksFor(data, me)
-      .filter((t) => t.kind === "stage" && t.due && t.status !== "waiting")
-      .forEach((t) => list.push({ day: dayOf(t.due!), kind: "due", text: `مهلت ${t.title}`, href: t.href, color: EVENT_META.due.color }));
-    const led = ledTeamIds(data, me.id);
-    data.employees
-      .filter((e) => e.status !== "ended" && (e.teamIds.some((t) => led.includes(t)) || me.roles.includes("ceo")))
-      .forEach((e) => list.push({ day: dayOf(e.nextReviewDate), kind: "review", text: `ارزیابی ${e.name}`, href: `/employees/${e.id}`, color: EVENT_META.review.color }));
-    data.reminders
-      .filter((r) => r.ownerId === me.id)
-      .forEach((r) => list.push({ day: dayOf(r.date), kind: "reminder", text: r.title, time: r.time, color: EVENT_META.reminder.color, reminderId: r.id }));
-    return list;
-  }, [data, me]);
+  const [kinds, setKinds] = useState<Record<CalEventKind, boolean>>({ interview: true, due: true, reminder: true });
 
   const cells = useMemo(() => {
     const first = jalaliToDate(view.y, view.m, 1);
@@ -243,180 +268,142 @@ function MonthCalendar({ onAdd }: { onAdd: () => void }) {
     const d = jalaliToDate(view.y, view.m, 10);
     return d ? new Intl.DateTimeFormat("fa-IR-u-ca-persian", { month: "long", year: "numeric" }).format(d) : "";
   })();
-  const shift = (n: number) => setView((v) => {
-    let m = v.m + n;
-    let y = v.y;
-    if (m < 1) { m = 12; y -= 1; }
-    if (m > 12) { m = 1; y += 1; }
-    return { y, m };
-  });
+  const shift = (n: number) =>
+    setView((v) => {
+      let m = v.m + n;
+      let y = v.y;
+      if (m < 1) {
+        m = 12;
+        y -= 1;
+      }
+      if (m > 12) {
+        m = 1;
+        y += 1;
+      }
+      return { y, m };
+    });
   const visible = events.filter((e) => kinds[e.kind]);
-  const dayEvents = visible.filter((e) => e.day === selected);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
-      <Card className="overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon-sm" onClick={() => shift(-1)} aria-label="ماه قبل">
-              <Icon icon={ArrowRight2} size={16} />
-            </Button>
-            <h2 className="min-w-32 text-center text-[16px] font-bold">{monthLabel}</h2>
-            <Button variant="outline" size="icon-sm" onClick={() => shift(1)} aria-label="ماه بعد">
-              <Icon icon={ArrowLeft2} size={16} />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                const p = jalaliParts(today);
-                setView({ y: p.year, m: p.month });
-                setSelected(today.getTime());
-              }}
-            >
-              امروز
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="نمایش رویدادها">
-            {(Object.keys(EVENT_META) as EventKind[]).map((k) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kinds[k]}
-                onClick={() => setKinds((x) => ({ ...x, [k]: !x[k] }))}
-                className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] transition-all", kinds[k] ? "border-border bg-card text-foreground shadow-2xs" : "border-transparent bg-muted text-muted-foreground line-through decoration-1")}
-              >
-                <span className="size-2 rounded-full" style={{ background: EVENT_META[k].color }} />
-                {EVENT_META[k].label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="grid grid-cols-7 border-t border-border bg-muted/50 text-center text-[12px] text-muted-foreground">
-          {["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"].map((d, i) => (
-            <div key={d} className={cn("py-2", i === 6 && "text-destructive-text")}>
-              <span className="hidden sm:inline">{d}</span>
-              <span className="sm:hidden">{d[0]}</span>
-            </div>
-          ))}
-        </div>
-        <motion.div key={`${view.y}-${view.m}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="grid grid-cols-7 gap-px border-t border-border bg-border">
-          {cells.map((d, i) => {
-            if (!d) return <div key={`e${i}`} className="min-h-24 bg-muted/30" />;
-            const t = d.getTime();
-            const ev = visible.filter((e) => e.day === t);
-            const isToday = t === today.getTime();
-            const isSel = t === selected;
-            const fri = persianWeekIndex(d) === 6;
-            return (
-              <button
-                key={t}
-                type="button"
-                onClick={() => setSelected(t)}
-                aria-label={`${faDate(d)}، ${faNum(ev.length)} رویداد`}
-                aria-pressed={isSel}
-                className={cn("relative flex min-h-24 flex-col gap-1 bg-card p-1.5 text-start transition-colors hover:bg-accent/50 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand", isSel && "bg-brand-soft/50 hover:bg-brand-soft/60")}
-              >
-                <span className={cn("flex size-6 items-center justify-center rounded-full text-[12.5px] font-bold", isToday && "bg-brand text-white dark:text-[#0a0a0a]", !isToday && fri && "text-destructive-text")}>{faNum(jalaliParts(d).day)}</span>
-                <span className="hidden w-full space-y-0.5 sm:block">
-                  {ev.slice(0, 2).map((e, k) => (
-                    <span key={k} className="block truncate rounded px-1 text-[11px] leading-[18px]" style={{ background: `color-mix(in oklab, ${e.color} 13%, transparent)`, color: `color-mix(in oklab, ${e.color} 82%, var(--foreground))` }}>
-                      {e.text}
-                    </span>
-                  ))}
-                  {ev.length > 2 && <span className="block px-1 text-[11px] text-muted-foreground">+{faNum(ev.length - 2)}</span>}
-                </span>
-                {ev.length > 0 && (
-                  <span className="flex gap-0.5 sm:hidden">
-                    {ev.slice(0, 3).map((e, k) => (
-                      <span key={k} className="size-1.5 rounded-full" style={{ background: e.color }} />
-                    ))}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </motion.div>
-      </Card>
-
-      <Card className="h-fit lg:sticky lg:top-20">
-        <div className="flex items-center justify-between px-5 pt-4 pb-3">
-          <div>
-            <p className="text-[12.5px] text-muted-foreground">{daysBetween(today, selected) === 0 ? "امروز" : new Intl.DateTimeFormat("fa-IR-u-ca-persian", { weekday: "long" }).format(selected)}</p>
-            <h3 className="text-[16px] font-bold">{faDate(selected)}</h3>
-          </div>
-          <Button size="sm" variant="secondary" onClick={onAdd}>
-            <Icon icon={Add} size={16} />
-            یادآوری
+    <Card className="overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+        <div className="flex items-center gap-1.5">
+          <Button variant="ghost" size="icon-sm" onClick={() => shift(-1)} aria-label="ماه قبل">
+            <Icon icon={ArrowRight2} size={16} />
+          </Button>
+          <h2 className="min-w-28 text-center text-[16px] font-bold">{monthLabel}</h2>
+          <Button variant="ghost" size="icon-sm" onClick={() => shift(1)} aria-label="ماه بعد">
+            <Icon icon={ArrowLeft2} size={16} />
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="ms-1"
+            onClick={() => {
+              const p = jalaliParts(today);
+              setView({ y: p.year, m: p.month });
+            }}
+          >
+            امروز
           </Button>
         </div>
-        <AnimatePresence mode="popLayout" initial={false}>
-          {dayEvents.length === 0 ? (
-            <motion.p key="empty" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="px-5 pb-6 text-[13.5px] text-muted-foreground">
-              برای این روز رویدادی ثبت نشده است.
-            </motion.p>
-          ) : (
-            <motion.ul key={selected} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-1.5 px-3 pb-4">
-              {dayEvents.map((e, k) => (
-                <li key={k} className="group flex items-center gap-2.5 rounded-xl p-2 hover:bg-accent/60">
-                  <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: e.color }} />
-                  <div className="min-w-0 flex-1">
-                    {e.href ? (
-                      <Link to={e.href} className="block truncate text-[13.5px] font-medium hover:text-brand">
-                        {e.text}
-                      </Link>
-                    ) : (
-                      <p className="truncate text-[13.5px] font-medium">{e.text}</p>
-                    )}
-                    <p className="text-[12px] text-muted-foreground">
-                      {EVENT_META[e.kind].label}
-                      {e.stage && ` · ${STAGE_SHORT[e.stage]}`}
-                      {e.time && ` · ساعت ${e.time}`}
-                    </p>
-                  </div>
-                  {e.reminderId && (
-                    <Tooltip content="حذف یادآوری">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label="حذف یادآوری"
-                        className="opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-                        onClick={() => {
-                          const r = data.reminders.find((x) => x.id === e.reminderId);
-                          actions.deleteReminder(e.reminderId!);
-                          toast("یادآوری حذف شد.", { action: r ? { label: "برگرداندن", onClick: () => actions.addReminder(r) } : undefined });
-                        }}
-                      >
-                        <Icon icon={Trash} size={16} />
-                      </Button>
-                    </Tooltip>
-                  )}
-                </li>
-              ))}
-            </motion.ul>
-          )}
-        </AnimatePresence>
-        <div className="border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground">
-          <Icon icon={Notification} size={14} className="me-1 inline-block align-[-2px]" />
-          یادآوری‌ها فقط برای شما دیده می‌شوند.
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="نمایش رویدادها">
+          {(Object.keys(EVENT_KIND_LABEL) as CalEventKind[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kinds[k]}
+              onClick={() => setKinds((x) => ({ ...x, [k]: !x[k] }))}
+              className={cn(
+                "inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] transition-all",
+                kinds[k] ? "border-border bg-card text-foreground shadow-2xs" : "border-transparent bg-muted text-muted-foreground line-through decoration-1",
+              )}
+            >
+              <span className="size-2 rounded-full" style={{ background: KIND_COLOR[k] }} />
+              {EVENT_KIND_LABEL[k]}
+            </button>
+          ))}
         </div>
-      </Card>
-    </div>
+      </div>
+      <div className="grid grid-cols-7 border-t border-border bg-muted/50 text-center text-[12px] text-muted-foreground">
+        {["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"].map((d) => (
+          <div key={d} className="py-2">
+            <span className="hidden sm:inline">{d}</span>
+            <span className="sm:hidden">{d[0]}</span>
+          </div>
+        ))}
+      </div>
+      <motion.div key={`${view.y}-${view.m}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="grid grid-cols-7 gap-px border-t border-border bg-border">
+        {cells.map((d, i) => {
+          if (!d) return <div key={`e${i}`} className="min-h-24 bg-muted/30" />;
+          const t = d.getTime();
+          const ev = visible.filter((e) => e.day === t);
+          const isToday = t === today.getTime();
+          const isSel = t === selected;
+          const fri = persianWeekIndex(d) === 6;
+          return (
+            <button
+              key={t}
+              type="button"
+              onClick={() => onSelect(t)}
+              aria-label={`${faDate(d)}، ${faNum(ev.length)} مورد`}
+              aria-pressed={isSel}
+              className={cn(
+                "group relative flex min-h-24 flex-col gap-1 bg-card p-1.5 text-start transition-colors hover:bg-accent/60 focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand",
+                fri && "bg-muted/40",
+                isSel && "bg-brand-soft/60 ring-2 ring-inset ring-brand/50 hover:bg-brand-soft/70",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-6 items-center justify-center rounded-full text-[12.5px] font-bold",
+                  isToday && "bg-brand text-white dark:text-[#0c0d10]",
+                  !isToday && fri && "text-muted-foreground",
+                )}
+              >
+                {faNum(jalaliParts(d).day)}
+              </span>
+              <span className="hidden w-full space-y-0.5 sm:block">
+                {ev.slice(0, 2).map((e) => (
+                  <span
+                    key={e.id}
+                    className="flex items-center gap-1 truncate rounded px-1 text-[11px] leading-[18px]"
+                    style={{ background: `color-mix(in oklab, ${e.color} 12%, transparent)`, color: `color-mix(in oklab, ${e.color} 80%, var(--foreground))` }}
+                  >
+                    {e.kind === "due" && <Icon icon={Timer1} size={10} />}
+                    <span className="truncate">{e.kind === "interview" && e.stage ? `${STAGE_SHORT[e.stage]} · ${e.title}` : e.title}</span>
+                  </span>
+                ))}
+                {ev.length > 2 && <span className="block px-1 text-[11px] text-muted-foreground">{faNum(ev.length - 2)} مورد دیگر</span>}
+              </span>
+              {ev.length > 0 && (
+                <span className="flex gap-0.5 sm:hidden">
+                  {ev.slice(0, 3).map((e) => (
+                    <span key={e.id} className="size-1.5 rounded-full" style={{ background: e.color }} />
+                  ))}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </motion.div>
+    </Card>
   );
 }
 
-function ReminderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+function ReminderDialog({ open, onOpenChange, initialDate }: { open: boolean; onOpenChange: (v: boolean) => void; initialDate?: number }) {
   const { actions } = useStore();
   const me = useMe();
   const [title, setTitle] = useState("");
   const [date, setDate] = useState<number | undefined>(startOfToday().getTime());
-  const [time, setTime] = useState("10:00");
+  useEffect(() => {
+    if (open) setDate(Math.max(initialDate ?? 0, startOfToday().getTime()));
+  }, [open, initialDate]);
   const [repeat, setRepeat] = useState<Reminder["repeat"]>("none");
   const [err, setErr] = useState<{ title?: string; date?: string }>({});
   const reset = () => {
     setTitle("");
     setDate(startOfToday().getTime());
-    setTime("10:00");
     setRepeat("none");
     setErr({});
   };
@@ -424,7 +411,7 @@ function ReminderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     const e = { title: title.trim() ? undefined : "عنوان یادآوری را بنویسید.", date: date ? undefined : "تاریخ را انتخاب کنید." };
     setErr(e);
     if (e.title || e.date) return;
-    actions.addReminder({ id: newId("r"), title: title.trim(), date: date!, time, repeat, ownerId: me.id });
+    actions.addReminder({ id: newId("r"), title: title.trim(), date: date!, repeat, ownerId: me.id });
     toast.success(`یادآوری برای ${faDayMonth(date!)} ثبت شد.`);
     onOpenChange(false);
     reset();
@@ -454,14 +441,9 @@ function ReminderDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
         <Field label="عنوان" htmlFor="rem-title" required error={err.title}>
           <Input id="rem-title" value={title} maxLength={80} placeholder="مثلاً بررسی رزومه‌های تازه" aria-invalid={!!err.title} onChange={(e) => setTitle(e.target.value)} />
         </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="تاریخ" htmlFor="rem-date" required error={err.date}>
-            <DatePicker id="rem-date" value={date} onChange={setDate} invalid={!!err.date} min={startOfToday().getTime()} />
-          </Field>
-          <Field label="ساعت" htmlFor="rem-time">
-            <Input id="rem-time" type="time" dir="ltr" value={time} onChange={(e) => setTime(e.target.value)} className="text-left" />
-          </Field>
-        </div>
+        <Field label="تاریخ" htmlFor="rem-date" required error={err.date}>
+          <DatePicker id="rem-date" value={date} onChange={setDate} invalid={!!err.date} min={startOfToday().getTime()} />
+        </Field>
         <Field label="تکرار" htmlFor="rem-repeat">
           <Select
             id="rem-repeat"

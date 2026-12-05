@@ -91,20 +91,26 @@ export function persianWeekIndex(d: Date): number {
   return (d.getDay() + 1) % 7;
 }
 
-/** «۴۹ دقیقه پیش»، «۲۳ ساعت پیش»، «۲ هفته پیش» */
+/** Day-level relative label (the product works with dates, not clock times): «امروز»، «دیروز»، «۳ روز پیش»، «۲ هفته پیش» */
 export function relativeTime(d: Date | number): string {
-  const diff = Date.now() - new Date(d).getTime();
-  const future = diff < 0;
-  const abs = Math.abs(diff);
-  const min = Math.round(abs / 60000);
+  const n = daysBetween(d, startOfToday());
+  if (n === 0) return "امروز";
+  if (n === 1) return "دیروز";
+  if (n === -1) return "فردا";
+  const abs = Math.abs(n);
   let text: string;
-  if (min < 1) return "همین الان";
-  if (min < 60) text = `${faNum(min)} دقیقه`;
-  else if (min < 60 * 24) text = `${faNum(Math.round(min / 60))} ساعت`;
-  else if (min < 60 * 24 * 14) text = `${faNum(Math.round(min / 1440))} روز`;
-  else if (min < 60 * 24 * 60) text = `${faNum(Math.round(min / 10080))} هفته`;
-  else text = `${faNum(Math.round(min / 43200))} ماه`;
-  return future ? `${text} دیگر` : `${text} پیش`;
+  if (abs < 14) text = `${faNum(abs)} روز`;
+  else if (abs < 60) text = `${faNum(Math.round(abs / 7))} هفته`;
+  else text = `${faNum(Math.round(abs / 30))} ماه`;
+  return n < 0 ? `${text} دیگر` : `${text} پیش`;
+}
+
+/** Start (Saturday) of the Persian week containing d. */
+export function startOfPersianWeek(d: Date | number = Date.now()): Date {
+  const x = new Date(d);
+  x.setHours(0, 0, 0, 0);
+  x.setDate(x.getDate() - persianWeekIndex(x));
+  return x;
 }
 
 /** Relative day label for deadlines: «امروز»، «فردا»، «۳ روز دیگر»، «۲ روز تأخیر» */

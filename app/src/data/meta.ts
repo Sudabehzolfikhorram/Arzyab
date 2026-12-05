@@ -7,7 +7,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   hr: "ارزیاب منابع انسانی",
   psych: "ارزیاب روان‌شناختی",
   lead: "سرپرست تیم",
-  tech: "سرپرست فنی",
+  tech: "ارزیاب فنی",
 };
 
 export const STAGE_LABEL: Record<StageType, string> = {
@@ -71,13 +71,17 @@ export const COLLAB: Record<CollabType, string> = {
 
 export const DEGREES = ["دیپلم", "کاردانی", "کارشناسی", "کارشناسی ارشد", "دکتری"];
 
+/** One vocabulary for every report: an item or a stage is either accepted or rejected. */
+const VERDICT_BASE: Partial<Record<Verdict, string>> = { approve: "پذیرش", reject: "رد", training: "پذیرش با آموزش", more: "نیاز به بررسی بیشتر" };
 export const VERDICT_LABEL: Record<StageType, Partial<Record<Verdict, string>>> = {
-  tech: { approve: "تأیید", training: "نیاز به آموزش", reject: "رد" },
-  hr: { approve: "پذیرش الزامات همکاری", more: "نیاز به توضیح بیشتر", reject: "عدم پذیرش الزامات" },
-  psych: { approve: "مناسب با این موقعیت", reject: "نامناسب با این موقعیت" },
-  lead: { approve: "تأیید", more: "نیاز به بررسی بیشتر", reject: "رد" },
-  ceo: { approve: "تأیید", more: "نیاز به بررسی بیشتر", reject: "رد" },
+  tech: VERDICT_BASE,
+  hr: VERDICT_BASE,
+  psych: VERDICT_BASE,
+  lead: VERDICT_BASE,
+  ceo: VERDICT_BASE,
 };
+export const ITEM_DECISION = { accept: "پذیرش", reject: "رد" } as const;
+export type ItemDecision = keyof typeof ITEM_DECISION;
 
 export const verdictTone = (v?: Verdict): "success" | "warning" | "danger" | "neutral" =>
   v === "approve" ? "success" : v === "reject" ? "danger" : v ? "warning" : "neutral";
@@ -90,7 +94,22 @@ export function techVerdictFor(score: number): Verdict {
   return "reject";
 }
 
-export const FORM_SECTIONS = ["دانش تخصصی", "مهارت تخصصی", "ابزارها و نرم‌افزارهای کاربردی", "شایستگی‌های رفتاری"];
+export const FORM_SECTIONS = ["دانش و مهارت تخصصی", "ابزارها و نرم‌افزارها", "شایستگی‌های رفتاری"];
+export const FORM_SECTION_INFO = [
+  "آنچه متقاضی می‌داند و می‌تواند انجام دهد: مفاهیم پایه، روش‌ها و توان حل مسئله در حوزه تخصصی.",
+  "تسلط عملی بر ابزارها، زبان‌ها و نرم‌افزارهایی که در کار روزانه این نقش استفاده می‌شوند.",
+  "رفتار حرفه‌ای در کار تیمی: ارتباط، مسئولیت‌پذیری، یادگیری و پذیرش بازخورد.",
+];
+
+/** Suggestions for the criterion search box; any other title can still be added with Enter. */
+export const CRITERIA_SUGGESTIONS: { title: string; section: 0 | 1 | 2 }[] = [
+  ...["Figma", "Sketch", "Adobe XD", "Photoshop", "Illustrator", "After Effects", "Framer", "Webflow", "Miro", "Notion", "Jira", "Maze", "Hotjar", "Google Analytics", "Microsoft Clarity",
+    "React", "Next.js", "TypeScript", "JavaScript", "Tailwind CSS", "Node.js", "Go", "Python", "Django", "Java", "PostgreSQL", "Redis", "MongoDB", "Docker", "Kubernetes", "Terraform",
+    "Ansible", "Prometheus", "Grafana", "Linux", "Git", "CI/CD", "SQL", "Pandas", "PyTorch", "TensorFlow", "Excel", "Power BI", "Tableau"].map((title) => ({ title, section: 1 as const })),
+  ...["طراحی API", "طراحی پایگاه داده", "معماری نرم‌افزار", "طراحی سیستم", "تست‌نویسی", "حل مسئله و الگوریتم", "کارایی و بهینه‌سازی", "امنیت نرم‌افزار", "اصول تجربه کاربری",
+    "پژوهش کاربر", "معماری اطلاعات", "طراحی تعامل", "طراحی رابط و تایپوگرافی", "دیزاین سیستم", "پروتوتایپ تعاملی", "آمار و احتمال", "یادگیری ماشین", "تحلیل داده", "مصاحبه جذب", "طراحی فرایند"].map((title) => ({ title, section: 0 as const })),
+  ...["ارتباط مؤثر", "کار تیمی", "مسئولیت‌پذیری", "مدیریت زمان", "یادگیری مستقل", "پذیرش بازخورد", "ارائه و دفاع از طراحی", "تفکر انتقادی"].map((title) => ({ title, section: 2 as const })),
+];
 
 export const HR_TOPICS = [
   "چارچوب کلی همکاری، حضور و نظم کاری",
@@ -132,12 +151,16 @@ export function probationSuggestion(total: number): keyof typeof REC_LABEL {
   return "end";
 }
 
-export const STAGE_TEMPLATES: { name: string; stages: StageType[] }[] = [
-  { name: "فنی + منابع انسانی", stages: ["tech", "hr", "ceo"] },
-  { name: "فنی + روان‌شناختی + منابع انسانی", stages: ["tech", "psych", "hr", "ceo"] },
-  { name: "مسیر کامل", stages: ["hr", "psych", "tech", "lead", "ceo"] },
-  { name: "مسیر کوتاه", stages: ["tech", "ceo"] },
+export const STAGE_TEMPLATES: { name: string; hint: string; stages: StageType[] }[] = [
+  { name: "مسیر کامل", hint: "برای نقش‌های کلیدی و سطح سینیور", stages: ["hr", "psych", "tech", "lead", "ceo"] },
+  { name: "مسیر استاندارد", hint: "رایج‌ترین مسیر برای نقش‌های فنی", stages: ["tech", "psych", "hr", "ceo"] },
+  { name: "فنی و منابع انسانی", hint: "وقتی ارزیابی روان‌شناختی لازم نیست", stages: ["tech", "hr", "ceo"] },
+  { name: "مسیر کوتاه", hint: "برای کارآموزی و همکاری کوتاه‌مدت", stages: ["tech", "ceo"] },
 ];
+
+/** Topics the team lead and the CEO accept or reject, item by item. */
+export const LEAD_TOPICS = ["تناسب با نیاز و فرهنگ تیم", "سطح تخصص نسبت به موقعیت", "انگیزه و چشم‌انداز همکاری", "توان یادگیری و رشد در تیم"];
+export const CEO_TOPICS = ["هم‌راستایی با ارزش‌های سازمان", "تناسب با موقعیت و سطح پیشنهادی", "شرایط و انتظارات همکاری"];
 
 export const CANDIDATE_STATUS = {
   pending: "در جریان",

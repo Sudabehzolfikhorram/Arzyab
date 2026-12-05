@@ -2,7 +2,8 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Slot } from "radix-ui";
 import { forwardRef, type ButtonHTMLAttributes, type HTMLAttributes, type InputHTMLAttributes, type LabelHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
-import { initials } from "@/lib/fa";
+import { faNum, initials } from "@/lib/fa";
+import { avatarUri, useAvatarEngineReady } from "@/lib/avatar";
 
 // ───── Button ─────
 export const buttonVariants = cva(
@@ -183,7 +184,22 @@ export function CardHeader({ title, description, action, className, icon }: { ti
 
 // ───── Avatar ─────
 const AVATAR_TINTS = ["#416dff", "#009689", "#f54a00", "#7c3aed", "#db2777", "#0891b2", "#ca8a04", "#104e64"];
-export function Avatar({ name, size = 32, className }: { name: string; size?: number; className?: string }) {
+export function Avatar({ name, size = 32, className, initialsOnly }: { name: string; size?: number; className?: string; initialsOnly?: boolean }) {
+  const ready = useAvatarEngineReady();
+  const uri = !initialsOnly && ready ? avatarUri(name) : undefined;
+  if (uri) {
+    return (
+      <img
+        src={uri}
+        alt=""
+        width={size}
+        height={size}
+        draggable={false}
+        className={cn("shrink-0 select-none rounded-full object-cover ring-1 ring-black/5 dark:ring-white/10", className)}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
   const hash = [...name].reduce((a, ch) => a + ch.charCodeAt(0), 0);
   const tint = AVATAR_TINTS[hash % AVATAR_TINTS.length];
   return (
@@ -213,8 +229,60 @@ export function AvatarStack({ names, size = 26, max = 3 }: { names: string[]; si
           <Avatar name={n} size={size} />
         </span>
       ))}
-      {names.length > max && <span className="ms-1 text-[12px] text-muted-foreground">+{names.length - max}</span>}
+      {names.length > max && <span className="ms-1 text-[12px] text-muted-foreground">+{faNum(names.length - max)}</span>}
     </span>
+  );
+}
+
+// ───── KPI card: one figure, a label, a quiet tinted gradient ─────
+export function KpiCard({
+  label,
+  value,
+  sub,
+  icon,
+  tint = "var(--brand)",
+  href,
+  className,
+  children,
+}: {
+  label: ReactNode;
+  value: ReactNode;
+  sub?: ReactNode;
+  icon?: ReactNode;
+  tint?: string;
+  href?: string;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const inner = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
+        {icon && (
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in oklab, ${tint} 12%, transparent)`, color: tint }}>
+            {icon}
+          </span>
+        )}
+      </div>
+      <p className="num mt-2 text-[28px] font-bold leading-none tracking-tight">{value}</p>
+      {sub && <div className="mt-2.5 text-[12.5px] leading-5 text-muted-foreground">{sub}</div>}
+      {children}
+    </>
+  );
+  const cls = cn(
+    "relative block overflow-hidden rounded-2xl border border-border p-4 shadow-xs transition-[box-shadow,border-color,transform] duration-200",
+    href && "hover:-translate-y-px hover:border-border-strong hover:shadow-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
+    className,
+  );
+  const style = { background: `linear-gradient(150deg, color-mix(in oklab, ${tint} 7%, var(--card)) 0%, var(--card) 58%)` };
+  return href ? (
+    <a href={`#${href}`} className={cls} style={style}>
+      {inner}
+    </a>
+  ) : (
+    <div className={cls} style={style}>
+      {inner}
+    </div>
   );
 }
 
@@ -240,12 +308,12 @@ export function ProgressBar({ value, color = "var(--brand)", className, label }:
 
 export function PageHeader({ title, description, actions, back }: { title: ReactNode; description?: ReactNode; actions?: ReactNode; back?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         {back}
         <div className="min-w-0">
-          <h1 className="text-[26px] font-bold leading-[1.35] tracking-tight sm:text-[28px]">{title}</h1>
-          {description && <p className="mt-1 max-w-2xl text-[14px] leading-7 text-muted-foreground">{description}</p>}
+          <h1 className="text-[22px] font-bold leading-[1.4] tracking-tight sm:text-[24px]">{title}</h1>
+          {description && <p className="mt-0.5 max-w-2xl text-[13.5px] leading-7 text-muted-foreground">{description}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

@@ -24,7 +24,6 @@ const EVENTS: { id: string; label: string; locked?: boolean }[] = [
   { id: "prevMissing", label: "مرحله قبل هنوز ثبت نشده" },
   { id: "allDone", label: "همه مراحل متقاضی ثبت شد" },
   { id: "decision", label: "تصمیم نهایی ثبت شد" },
-  { id: "reviewDue", label: "موعد ارزیابی همکاران" },
 ];
 
 export function SettingsPage() {
@@ -242,14 +241,8 @@ function AdminTab() {
       <Card>
         <CardHeader title="پیش‌فرض‌های سیستمی" icon={<Icon icon={Setting2} size={18} />} description="برای همه کاربران اعمال می‌شود." />
         <div className="grid gap-4 px-5 pb-5 sm:grid-cols-3">
-          <Field label="مهلت ثبت مصاحبه" htmlFor="sys-due">
-            <Input id="sys-due" inputMode="numeric" value={faNum(sys.dueWorkingDays)} onChange={(e) => setSys({ ...sys, dueWorkingDays: n(e.target.value, 1, 20) })} end={<span className="pe-3 text-[13px] text-muted-foreground">روز کاری</span>} />
-          </Field>
-          <Field label="چرخه ارزیابی عملکرد" htmlFor="sys-cycle">
-            <Input id="sys-cycle" inputMode="numeric" value={faNum(sys.reviewCycleMonths)} onChange={(e) => setSys({ ...sys, reviewCycleMonths: n(e.target.value, 1, 12) })} end={<span className="pe-3 text-[13px] text-muted-foreground">ماه</span>} />
-          </Field>
-          <Field label="هشدار ارزیابی‌نشده" htmlFor="sys-alert">
-            <Input id="sys-alert" inputMode="numeric" value={faNum(sys.unreviewedAlertMonths)} onChange={(e) => setSys({ ...sys, unreviewedAlertMonths: n(e.target.value, 1, 24) })} end={<span className="pe-3 text-[13px] text-muted-foreground">ماه</span>} />
+          <Field label="مهلت ثبت نتیجه بعد از مصاحبه" htmlFor="sys-due" hint="بعد از این مدت، یادآوری خودکار برای ارزیاب ارسال می‌شود.">
+            <Input id="sys-due" inputMode="numeric" value={faNum(sys.submitWindowDays)} onChange={(e) => setSys({ ...sys, submitWindowDays: n(e.target.value, 1, 14) })} end={<span className="pe-3 text-[13px] text-muted-foreground">روز</span>} />
           </Field>
         </div>
         <div className="px-5 pb-5">

@@ -1,35 +1,42 @@
-import { Add, ArrowRight, Briefcase, Edit2, People, SearchNormal1, Trash, Hierarchy, Profile2User } from "iconsax-react";
-import { motion } from "motion/react";
+import { Add, ArrowLeft, Briefcase, Calendar1, Edit2, Element3, Hierarchy, Location, People, RowVertical, Sms, Timer1, Trash, UserSearch } from "iconsax-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { EmployeeStatusBadge, LevelText } from "@/components/domain";
-import { Checkbox, PeoplePicker, Switch } from "@/components/ui/controls";
+import { LevelText } from "@/components/domain";
+import { TeamMark, teamVisual } from "@/components/team-visual";
+import { Checkbox, PeoplePicker, Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
-import { Dialog, DialogClose, Tooltip } from "@/components/ui/overlays";
+import { Dialog, DialogClose, Sheet, Tooltip } from "@/components/ui/overlays";
 import { Avatar, AvatarStack, Badge, Button, Card, CardHeader, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
-import { can, reviewState } from "@/data/logic";
+import { can, visibleTeams } from "@/data/logic";
 import { COLLAB, levelFa } from "@/data/meta";
-import type { Team } from "@/data/types";
-import { durationLabel, faNum, toLatinDigits } from "@/lib/fa";
+import type { Employee, Team } from "@/data/types";
+import { daysBetween, durationLabel, faDate, faNum, faNumber, toLatinDigits } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { NotFoundInline } from "./System";
-import { ToneText } from "@/components/domain";
 
+const ease = [0.22, 1, 0.36, 1] as const;
+const tenureYears = (list: Employee[]) => (list.length ? list.reduce((a, e) => a + daysBetween(e.startDate, Date.now()), 0) / list.length / 365 : 0);
+const membersOf = (all: Employee[], t: Team) => all.filter((e) => e.teamIds.includes(t.id) && e.status !== "ended");
+
+/** One page for every team: circles on top switch teams; the CEO and HR also get an all-teams overview. */
 export function TeamsPage() {
+  const { id } = useParams();
   const { data } = useStore();
   const me = useMe();
-  const [q, setQ] = useState("");
+  const navigate = useNavigate();
   const [editing, setEditing] = useState<Team | null | undefined>(undefined);
+  const teams = visibleTeams(data, me);
+  const isOrg = me.roles.includes("ceo") || me.roles.includes("hr");
+  const current = id ? teams.find((t) => t.id === id) : isOrg ? undefined : teams[0];
   const canEdit = can(me, "teamsEdit");
-  const teams = data.teams.filter((t) => !q.trim() || t.name.includes(q.trim()) || t.code.includes(toLatinDigits(q.trim())));
 
   return (
     <div>
       <PageHeader
         title="تیم‌ها"
-        description="ساختار تیم‌ها، سرپرست‌ها، زیرگروه‌ها و عنوان‌های شغلی هر تیم."
+        description={isOrg ? "همه تیم‌های شرکت، سرپرست‌ها و اعضا. روی هر تیم بزنید تا جزئیاتش را ببینید." : "اعضای تیم، سرپرستی و موقعیت‌های باز تیم شما."}
         actions={
           canEdit && (
             <Button variant="primary" onClick={() => setEditing(null)}>
@@ -39,57 +46,406 @@ export function TeamsPage() {
           )
         }
       />
-      <div className="mb-5 max-w-sm">
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="جستجوی نام یا کد تیم" aria-label="جستجوی تیم" start={<Icon icon={SearchNormal1} size={18} />} />
-      </div>
-      {teams.length === 0 ? (
-        <Card>
-          <EmptyState icon={<Icon icon={People} size={26} variant="Bulk" />} title="تیمی پیدا نشد" description="عبارت جستجو را کوتاه‌تر کنید." />
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {teams.map((t, i) => {
-            const lead = data.employees.find((e) => e.id === t.leadId);
-            const members = data.employees.filter((e) => e.teamIds.includes(t.id) && e.status !== "ended");
-            const openPos = data.positions.filter((p) => p.teamId === t.id && p.open).length;
-            return (
-              <motion.div key={t.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04, duration: 0.4 }}>
-                <Link
-                  to={`/teams/${t.id}`}
-                  className={cn("group flex h-full flex-col rounded-2xl border border-border bg-card p-5 shadow-xs transition-[box-shadow,transform,border-color] hover:-translate-y-0.5 hover:border-border-strong hover:shadow-lg", !t.active && "opacity-70")}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="ltr text-start text-[12px] font-medium text-muted-foreground">#{t.code}</p>
-                      <h2 className="truncate text-[17px] font-bold group-hover:text-brand">{t.name}</h2>
-                    </div>
-                    {!t.active && <Badge tone="neutral">غیرفعال</Badge>}
-                  </div>
-                  <p className="mt-1 line-clamp-2 min-h-12 text-[13px] leading-6 text-muted-foreground">{t.description || "توضیحی ثبت نشده است."}</p>
-                  <div className="mt-4 flex items-center gap-2.5">
-                    {lead ? <Avatar name={lead.name} size={30} /> : <span className="size-[30px] rounded-full bg-muted" />}
-                    <div className="min-w-0 text-[13px]">
-                      <p className="text-[12px] text-muted-foreground">سرپرست تیم</p>
-                      <p className="truncate font-medium">{lead?.name ?? "تعیین نشده"}</p>
-                    </div>
-                  </div>
-                  <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3.5 text-[12.5px] text-muted-foreground" style={{ marginTop: 16 }}>
-                    <span className="flex items-center gap-2">
-                      <AvatarStack names={members.map((m) => m.name)} size={22} max={4} />
-                      {faNum(members.length)} نفر
-                    </span>
-                    <span>
-                      {faNum(t.subgroups.length)} زیرگروه · {faNum(openPos)} موقعیت باز
-                    </span>
-                  </div>
-                </Link>
-              </motion.div>
-            );
-          })}
+
+      {/* team switcher */}
+      <div className="-mx-1 mb-6 overflow-x-auto px-1 pb-1">
+        <div className="flex min-w-max gap-2" role="tablist" aria-label="انتخاب تیم">
+          {isOrg && (
+            <TeamTab active={!current} onClick={() => navigate("/teams")} label="همه تیم‌ها" sub={`${faNum(teams.length)} تیم`}>
+              <span className="flex size-14 items-center justify-center rounded-full bg-foreground text-background">
+                <Icon icon={Element3} size={24} variant="Bulk" />
+              </span>
+            </TeamTab>
+          )}
+          {teams.map((t) => (
+            <TeamTab key={t.id} active={current?.id === t.id} onClick={() => navigate(`/teams/${t.id}`)} label={t.name} sub={`${faNum(membersOf(data.employees, t).length)} نفر`} dim={!t.active}>
+              <TeamMark team={t} size={56} muted={!t.active} />
+            </TeamTab>
+          ))}
         </div>
-      )}
+      </div>
+
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div key={current?.id ?? "all"} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
+          {current ? <TeamView team={current} onEdit={() => setEditing(current)} /> : <Overview teams={teams} />}
+        </motion.div>
+      </AnimatePresence>
       {editing !== undefined && <TeamDialog team={editing} onClose={() => setEditing(undefined)} />}
     </div>
+  );
+}
+
+function TeamTab({ active, onClick, label, sub, children, dim }: { active: boolean; onClick: () => void; label: string; sub: string; children: React.ReactNode; dim?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      onClick={onClick}
+      className={cn(
+        "group relative flex w-28 flex-col items-center gap-2 rounded-2xl px-2 pt-3 pb-2.5 text-center transition-colors hover:bg-card focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
+        active && "bg-card shadow-xs ring-1 ring-border",
+        dim && "opacity-60",
+      )}
+    >
+      <span className={cn("rounded-full p-[3px] transition-shadow", active ? "ring-2 ring-brand" : "ring-2 ring-transparent group-hover:ring-border-strong")}>{children}</span>
+      <span className="w-full">
+        <span className={cn("block truncate text-[13px] font-bold", active ? "text-foreground" : "text-foreground-alt")}>{label}</span>
+        <span className="block text-[11.5px] text-muted-foreground">{sub}</span>
+      </span>
+    </button>
+  );
+}
+
+function Stat({ icon, label, value, hint }: { icon: typeof People; label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 px-5 py-4">
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-foreground-alt">
+        <Icon icon={icon} size={20} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[12.5px] text-muted-foreground">{label}</p>
+        <p className="num text-[19px] font-bold leading-7">{value}</p>
+        {hint && <p className="truncate text-[11.5px] text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Overview({ teams }: { teams: Team[] }) {
+  const { data } = useStore();
+  const navigate = useNavigate();
+  const all = teams.flatMap((t) => membersOf(data.employees, t));
+  const unique = [...new Map(all.map((e) => [e.id, e])).values()];
+  const openPositions = data.positions.filter((p) => p.open && teams.some((t) => t.id === p.teamId)).length;
+  const inProgress = data.candidates.filter((c) => c.decision === "pending").length;
+  return (
+    <div className="space-y-5">
+      <Card className="grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x">
+        <Stat icon={Hierarchy} label="تیم‌های فعال" value={faNum(teams.filter((t) => t.active).length)} hint={`${faNum(teams.filter((t) => !t.active).length)} تیم غیرفعال`} />
+        <Stat icon={People} label="اعضای تیم‌ها" value={faNum(unique.length)} />
+        <Stat icon={Timer1} label="میانگین سابقه" value={`${faNumber(tenureYears(unique), 1)} سال`} />
+        <Stat icon={Briefcase} label="موقعیت‌های باز" value={faNum(openPositions)} hint={`${faNum(inProgress)} متقاضی در جریان`} />
+      </Card>
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-[13.5px]">
+            <thead>
+              <tr className="border-b border-border bg-muted/50 text-[12.5px] text-muted-foreground">
+                <th className="px-5 py-2.5 text-start font-medium">تیم</th>
+                <th className="px-3 py-2.5 text-start font-medium">سرپرست تیم</th>
+                <th className="px-3 py-2.5 text-start font-medium">اعضا</th>
+                <th className="px-3 py-2.5 text-start font-medium">میانگین سابقه</th>
+                <th className="px-3 py-2.5 text-start font-medium">موقعیت باز</th>
+                <th className="px-3 py-2.5 text-start font-medium">متقاضی در جریان</th>
+                <th className="w-10" />
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {teams.map((t, i) => {
+                const lead = data.employees.find((e) => e.id === t.leadId);
+                const m = membersOf(data.employees, t);
+                const pos = data.positions.filter((p) => p.teamId === t.id);
+                const cands = data.candidates.filter((c) => c.decision === "pending" && pos.some((p) => p.id === c.positionId)).length;
+                return (
+                  <motion.tr
+                    key={t.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    transition={{ delay: i * 0.04 }}
+                    onClick={() => navigate(`/teams/${t.id}`)}
+                    className={cn("group cursor-pointer transition-colors hover:bg-accent/60", !t.active && "text-muted-foreground")}
+                  >
+                    <td className="px-5 py-3">
+                      <span className="flex items-center gap-3">
+                        <TeamMark team={t} size={36} muted={!t.active} />
+                        <span>
+                          <Link to={`/teams/${t.id}`} className="block font-bold hover:text-brand" onClick={(e) => e.stopPropagation()}>
+                            {t.name}
+                          </Link>
+                          <span className="ltr block text-start text-[11.5px] text-muted-foreground">#{t.code}</span>
+                        </span>
+                        {!t.active && <Badge tone="neutral">غیرفعال</Badge>}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {lead ? (
+                        <span className="flex items-center gap-2">
+                          <Avatar name={lead.name} size={26} />
+                          {lead.name}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="flex items-center gap-2">
+                        <AvatarStack names={m.map((x) => x.name)} size={22} max={3} />
+                        <span className="text-muted-foreground">{faNum(m.length)}</span>
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">{m.length ? `${faNumber(tenureYears(m), 1)} سال` : "—"}</td>
+                    <td className="px-3 py-3">{faNum(pos.filter((p) => p.open).length)}</td>
+                    <td className="px-3 py-3">{faNum(cands)}</td>
+                    <td className="px-3 py-3">
+                      <Icon icon={ArrowLeft} size={16} className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </td>
+                  </motion.tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+}
+
+function TeamView({ team, onEdit }: { team: Team; onEdit: () => void }) {
+  const { data } = useStore();
+  const me = useMe();
+  const [view, setView] = useState<"cards" | "table">("cards");
+  const [profile, setProfile] = useState<Employee | null>(null);
+  const members = useMemo(() => membersOf(data.employees, team).sort((a, b) => (a.id === team.leadId ? -1 : b.id === team.leadId ? 1 : a.startDate - b.startDate)), [data.employees, team]);
+  const lead = data.employees.find((e) => e.id === team.leadId);
+  const positions = data.positions.filter((p) => p.teamId === team.id);
+  const jobs = data.jobTitles.filter((j) => team.jobTitleIds.includes(j.id));
+  const cands = data.candidates.filter((c) => c.decision === "pending" && positions.some((p) => p.id === c.positionId)).length;
+  const hue = teamVisual(team).hue;
+  const longest = members.reduce<Employee | undefined>((a, e) => (!a || e.startDate < a.startDate ? e : a), undefined);
+
+  return (
+    <div className="space-y-5">
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-4 px-5 pt-5 pb-4" style={{ background: `linear-gradient(160deg, color-mix(in oklab, ${hue} 8%, var(--card)), var(--card) 65%)` }}>
+          <TeamMark team={team} size={64} muted={!team.active} />
+          <div className="min-w-0 flex-1">
+            <h2 className="flex flex-wrap items-center gap-2 text-[20px] font-bold">
+              تیم {team.name}
+              <span className="ltr rounded-md bg-muted px-1.5 text-[12px] font-medium text-muted-foreground">#{team.code}</span>
+              {!team.active && <Badge tone="neutral">غیرفعال</Badge>}
+            </h2>
+            <p className="text-[13.5px] leading-7 text-muted-foreground">{team.description || "توضیحی برای این تیم ثبت نشده است."}</p>
+          </div>
+          {can(me, "teamsEdit") && (
+            <Button variant="outline" onClick={onEdit}>
+              <Icon icon={Edit2} size={17} />
+              ویرایش تیم
+            </Button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 border-t border-border lg:grid-cols-4 lg:divide-x lg:divide-border">
+          <Stat icon={People} label="اعضا" value={faNum(members.length)} hint={`${faNum(team.subgroups.length)} زیرگروه`} />
+          <Stat icon={Timer1} label="میانگین سابقه" value={members.length ? `${faNumber(tenureYears(members), 1)} سال` : "—"} hint={longest ? `باسابقه‌ترین: ${longest.name}` : undefined} />
+          <Stat icon={Briefcase} label="موقعیت باز" value={faNum(positions.filter((p) => p.open).length)} hint={`${faNum(jobs.length)} عنوان شغلی`} />
+          <Stat icon={UserSearch} label="متقاضی در جریان" value={faNum(cands)} />
+        </div>
+      </Card>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[1fr_340px]">
+        <Card className="overflow-hidden">
+          <CardHeader
+            title="اعضای تیم"
+            description={`${faNum(members.length)} نفر`}
+            icon={<Icon icon={People} size={18} />}
+            action={
+              <Segmented
+                size="sm"
+                value={view}
+                onChange={setView}
+                aria-label="نمایش اعضا"
+                className="w-auto"
+                options={[
+                  { value: "cards", label: "کارت", icon: <Icon icon={Element3} size={15} /> },
+                  { value: "table", label: "جدول", icon: <Icon icon={RowVertical} size={15} /> },
+                ]}
+              />
+            }
+          />
+          {members.length === 0 ? (
+            <EmptyState title="هنوز عضوی در این تیم نیست" />
+          ) : view === "cards" ? (
+            <div className="grid gap-3 px-5 pb-5 sm:grid-cols-2 xl:grid-cols-3">
+              {members.map((m, i) => {
+                const job = data.jobTitles.find((j) => j.id === m.jobTitleId);
+                const sg = team.subgroups.find((s) => s.id === m.subgroupId);
+                return (
+                  <motion.button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setProfile(m)}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i, 10) * 0.03 }}
+                    className="group flex flex-col items-start gap-3 rounded-xl border border-border bg-card p-3.5 text-start transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25"
+                  >
+                    <span className="flex w-full items-center gap-2.5">
+                      <Avatar name={m.name} size={40} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] font-bold group-hover:text-brand">{m.name}</span>
+                        <span className="block truncate text-[12px] text-muted-foreground">{job?.title}</span>
+                      </span>
+                    </span>
+                    <span className="flex w-full flex-wrap items-center gap-1.5 text-[11.5px]">
+                      <span className="rounded-md bg-muted px-1.5 leading-5 text-foreground-alt">{levelFa(m.level)}</span>
+                      {sg && <span className="rounded-md bg-muted px-1.5 leading-5 text-foreground-alt">{sg.name}</span>}
+                      {m.id === team.leadId && <span className="rounded-md bg-brand-soft px-1.5 leading-5 text-brand-strong dark:text-brand">سرپرست تیم</span>}
+                    </span>
+                    <span className="flex w-full items-center justify-between border-t border-border pt-2.5 text-[12px] text-muted-foreground">
+                      <span>سابقه</span>
+                      <span className="font-medium text-foreground">{durationLabel(m.startDate)}</span>
+                    </span>
+                  </motion.button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[620px] text-[13.5px]">
+                <thead>
+                  <tr className="border-y border-border bg-muted/50 text-[12.5px] text-muted-foreground">
+                    <th className="px-5 py-2 text-start font-medium">نام</th>
+                    <th className="px-3 py-2 text-start font-medium">زیرگروه</th>
+                    <th className="px-3 py-2 text-start font-medium">سطح</th>
+                    <th className="px-3 py-2 text-start font-medium">شروع همکاری</th>
+                    <th className="px-5 py-2 text-start font-medium">سابقه</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {members.map((m) => {
+                    const job = data.jobTitles.find((j) => j.id === m.jobTitleId);
+                    const sg = team.subgroups.find((s) => s.id === m.subgroupId);
+                    return (
+                      <tr key={m.id} className="cursor-pointer transition-colors hover:bg-accent/50" onClick={() => setProfile(m)}>
+                        <td className="px-5 py-2.5">
+                          <span className="flex items-center gap-2.5">
+                            <Avatar name={m.name} size={30} />
+                            <span>
+                              <span className="block font-medium">{m.name}</span>
+                              <span className="block text-[12px] text-muted-foreground">{job?.title}</span>
+                            </span>
+                          </span>
+                        </td>
+                        <td className="px-3 py-2.5 text-muted-foreground">{sg?.name ?? "—"}</td>
+                        <td className="px-3 py-2.5">
+                          <LevelText level={m.level} />
+                        </td>
+                        <td className="px-3 py-2.5 text-muted-foreground">{faDate(m.startDate)}</td>
+                        <td className="px-5 py-2.5 font-medium">{durationLabel(m.startDate)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+
+        <div className="space-y-5">
+          <Card>
+            <CardHeader title="سرپرستی تیم" icon={<Icon icon={Hierarchy} size={18} />} />
+            <div className="space-y-2 px-4 pb-4">
+              {lead ? (
+                <button
+                  type="button"
+                  onClick={() => setProfile(lead)}
+                  className="group flex w-full items-center gap-3 rounded-xl border border-border p-3 text-start transition-[border-color,box-shadow] hover:border-border-strong hover:shadow-sm"
+                >
+                  <Avatar name={lead.name} size={48} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[12px] text-muted-foreground">سرپرست تیم</span>
+                    <span className="block truncate text-[15px] font-bold group-hover:text-brand">{lead.name}</span>
+                    <span className="block text-[12px] text-muted-foreground">{durationLabel(lead.startDate)} سابقه</span>
+                  </span>
+                  <span className="text-[12.5px] font-medium text-brand">پروفایل</span>
+                </button>
+              ) : (
+                <p className="px-1 text-[13px] text-muted-foreground">سرپرست تیم تعیین نشده است.</p>
+              )}
+              {team.subgroups.map((s) => {
+                const techs = s.techLeadIds.map((x) => data.employees.find((e) => e.id === x)).filter(Boolean) as Employee[];
+                return (
+                  <div key={s.id} className="flex items-center gap-3 rounded-xl px-3 py-2">
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[13.5px] font-medium">{s.name}</span>
+                      <span className="block truncate text-[12px] text-muted-foreground">{techs.length ? `سرپرست فنی: ${techs.map((t) => t.name).join("، ")}` : "سرپرست فنی تعیین نشده"}</span>
+                    </span>
+                    {techs.map((t) => (
+                      <Tooltip key={t.id} content={t.name}>
+                        <button type="button" onClick={() => setProfile(t)} className="rounded-full" aria-label={`پروفایل ${t.name}`}>
+                          <Avatar name={t.name} size={28} />
+                        </button>
+                      </Tooltip>
+                    ))}
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title="موقعیت‌های شغلی" action={<Link to="/positions" className="text-[13px] font-medium text-brand hover:underline">همه موقعیت‌ها</Link>} />
+            <ul className="space-y-1 px-3 pb-4">
+              {positions.length === 0 && <li className="px-2 text-[13px] text-muted-foreground">موقعیتی برای این تیم ثبت نشده است.</li>}
+              {positions.map((p) => {
+                const job = data.jobTitles.find((j) => j.id === p.jobTitleId);
+                return (
+                  <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13.5px]">
+                    <span className="min-w-0 truncate">
+                      {job?.title} · {levelFa(p.level)}
+                      <span className="text-muted-foreground"> · {COLLAB[p.collab]}</span>
+                    </span>
+                    <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
+                  </li>
+                );
+              })}
+            </ul>
+          </Card>
+        </div>
+      </div>
+      <ProfileSheet person={profile} team={team} onClose={() => setProfile(null)} />
+    </div>
+  );
+}
+
+function ProfileSheet({ person, team, onClose }: { person: Employee | null; team: Team; onClose: () => void }) {
+  const { data } = useStore();
+  const job = person ? data.jobTitles.find((j) => j.id === person.jobTitleId) : undefined;
+  const sg = person ? team.subgroups.find((s) => s.id === person.subgroupId) : undefined;
+  const isLead = person?.id === team.leadId;
+  return (
+    <Sheet open={!!person} onOpenChange={(v) => !v && onClose()} title="پروفایل" description={person ? `${person.name} در تیم ${team.name}` : undefined}>
+      {person && (
+        <div className="space-y-5">
+          <div className="flex flex-col items-center gap-3 rounded-2xl bg-muted/60 px-4 py-6 text-center">
+            <Avatar name={person.name} size={88} />
+            <div>
+              <p className="text-[18px] font-bold">{person.name}</p>
+              <p className="text-[13px] text-muted-foreground">
+                {job?.title}
+                {isLead && " · سرپرست تیم"}
+              </p>
+            </div>
+          </div>
+          <dl className="divide-y divide-border rounded-xl border border-border">
+            {[
+              [Hierarchy, "تیم", `${team.name}${sg ? ` · ${sg.name}` : ""}`],
+              [Briefcase, "سطح", levelFa(person.level)],
+              [Calendar1, "شروع همکاری", faDate(person.startDate)],
+              [Timer1, "سابقه در شرکت", durationLabel(person.startDate)],
+              [People, "نوع همکاری", COLLAB[person.collab]],
+              [Location, "محل کار", person.hub],
+              [Sms, "ایمیل", <span key="m" className="ltr">{person.email}</span>],
+            ].map(([ic, label, value]) => (
+              <div key={label as string} className="flex items-center gap-3 px-4 py-2.5 text-[13.5px]">
+                <Icon icon={ic as typeof People} size={17} className="text-muted-foreground" />
+                <dt className="w-28 text-muted-foreground">{label as string}</dt>
+                <dd className="min-w-0 flex-1 truncate font-medium">{value as React.ReactNode}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
+    </Sheet>
   );
 }
 
@@ -134,7 +490,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
       onOpenChange={(v) => !v && onClose()}
       size="lg"
       title={team ? `ویرایش ${team.name}` : "تیم جدید"}
-      description="سرپرست تیم بعد از ذخیره به «تیم من» و ارزیابی همکارانش دسترسی پیدا می‌کند."
+      description="سرپرست تیم بعد از ذخیره، متقاضیان موقعیت‌های این تیم را می‌بیند."
       icon={<Icon icon={People} size={20} variant="Bulk" />}
       footer={
         <>
@@ -195,7 +551,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
         </div>
 
         <div>
-          <p className="mb-2 text-[14px] font-medium">عنوان‌های شغلی تیم</p>
+          <p className="mb-2 text-[14px] font-medium">عناوین شغلی تیم</p>
           <div className="grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-2">
             {data.jobTitles
               .filter((j) => j.active)
@@ -223,165 +579,3 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
   );
 }
 
-export function TeamDetailPage() {
-  const { id } = useParams();
-  const { data } = useStore();
-  const me = useMe();
-  const navigate = useNavigate();
-  const [editing, setEditing] = useState(false);
-  const team = data.teams.find((t) => t.id === id);
-  const members = useMemo(() => data.employees.filter((e) => team && e.teamIds.includes(team.id)).sort((a, b) => (a.status === "ended" ? 1 : 0) - (b.status === "ended" ? 1 : 0)), [data.employees, team]);
-  if (!team) return <NotFoundInline what="تیم" />;
-  const lead = data.employees.find((e) => e.id === team.leadId);
-  const positions = data.positions.filter((p) => p.teamId === team.id);
-  const jobs = data.jobTitles.filter((j) => team.jobTitleIds.includes(j.id));
-  const active = members.filter((m) => m.status !== "ended");
-
-  return (
-    <div>
-      <PageHeader
-        back={
-          <Button variant="outline" size="icon" aria-label="بازگشت به تیم‌ها" onClick={() => navigate("/teams")}>
-            <Icon icon={ArrowRight} size={18} />
-          </Button>
-        }
-        title={
-          <span className="flex flex-wrap items-center gap-2">
-            {team.name}
-            <span className="ltr rounded-md bg-muted px-1.5 text-[13px] font-medium text-muted-foreground">#{team.code}</span>
-            {!team.active && <Badge tone="neutral">غیرفعال</Badge>}
-          </span>
-        }
-        description={team.description}
-        actions={
-          can(me, "teamsEdit") && (
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              <Icon icon={Edit2} size={18} />
-              ویرایش تیم
-            </Button>
-          )
-        }
-      />
-      <div className="mb-5 grid gap-3 sm:grid-cols-4">
-        {[
-          { label: "همکاران فعال", value: faNum(active.length) },
-          { label: "در دوره استقرار", value: faNum(active.filter((m) => m.status === "probation").length) },
-          { label: "زیرگروه", value: faNum(team.subgroups.length) },
-          { label: "موقعیت باز", value: faNum(positions.filter((p) => p.open).length) },
-        ].map((s) => (
-          <Card key={s.label} className="px-4 py-3">
-            <p className="text-[12.5px] text-muted-foreground">{s.label}</p>
-            <p className="text-[22px] font-bold">{s.value}</p>
-          </Card>
-        ))}
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[1fr_340px]">
-        <Card className="overflow-hidden">
-          <CardHeader title="همکاران تیم" icon={<Icon icon={Profile2User} size={18} />} />
-          {members.length === 0 ? (
-            <EmptyState title="هنوز همکاری در این تیم نیست" description="وقتی متقاضی‌ای برای موقعیت‌های این تیم پذیرفته شود، اینجا اضافه می‌شود." />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-[13.5px]">
-                <thead>
-                  <tr className="border-y border-border bg-muted/50 text-start text-[12.5px] text-muted-foreground">
-                    <th className="px-5 py-2 text-start font-medium">نام</th>
-                    <th className="px-3 py-2 text-start font-medium">سطح</th>
-                    <th className="px-3 py-2 text-start font-medium">سابقه همکاری</th>
-                    <th className="px-3 py-2 text-start font-medium">وضعیت</th>
-                    <th className="px-5 py-2 text-start font-medium">ارزیابی بعدی</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {members.map((m) => {
-                    const job = data.jobTitles.find((j) => j.id === m.jobTitleId);
-                    const sg = team.subgroups.find((s) => s.id === m.subgroupId);
-                    const rs = reviewState(m);
-                    return (
-                      <tr key={m.id} className="transition-colors hover:bg-accent/50">
-                        <td className="px-5 py-2.5">
-                          <Link to={`/employees/${m.id}`} className="flex items-center gap-2.5 hover:text-brand">
-                            <Avatar name={m.name} size={32} />
-                            <span className="min-w-0">
-                              <span className="block font-medium">
-                                {m.name}
-                                {m.id === team.leadId && <Badge tone="brand" className="ms-1.5 align-middle">سرپرست</Badge>}
-                              </span>
-                              <span className="block text-[12px] text-muted-foreground">
-                                {job?.title}
-                                {sg && ` · ${sg.name}`}
-                              </span>
-                            </span>
-                          </Link>
-                        </td>
-                        <td className="px-3 py-2.5">
-                          <LevelText level={m.level} />
-                        </td>
-                        <td className="px-3 py-2.5 text-muted-foreground">{durationLabel(m.startDate)}</td>
-                        <td className="px-3 py-2.5">
-                          <EmployeeStatusBadge e={m} />
-                        </td>
-                        <td className="px-5 py-2.5">{m.status === "ended" ? <span className="text-muted-foreground">—</span> : <ToneText tone={rs.tone}>{rs.text}</ToneText>}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-        <div className="space-y-5">
-          <Card>
-            <CardHeader title="سرپرستی" icon={<Icon icon={Hierarchy} size={18} />} />
-            <div className="space-y-3 px-5 pb-5">
-              <div className="flex items-center gap-2.5">
-                {lead && <Avatar name={lead.name} size={36} />}
-                <div>
-                  <p className="text-[12px] text-muted-foreground">سرپرست تیم</p>
-                  <p className="text-[14px] font-medium">{lead?.name ?? "تعیین نشده"}</p>
-                </div>
-              </div>
-              {team.subgroups.map((s) => (
-                <div key={s.id} className="rounded-xl bg-muted/60 px-3 py-2.5">
-                  <p className="text-[13.5px] font-medium">{s.name}</p>
-                  <p className="text-[12.5px] text-muted-foreground">
-                    سرپرست فنی: {s.techLeadIds.map((x) => data.employees.find((e) => e.id === x)?.name).filter(Boolean).join("، ") || "تعیین نشده"}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title="عنوان‌های شغلی" icon={<Icon icon={Briefcase} size={18} />} />
-            <div className="flex flex-wrap gap-1.5 px-5 pb-5">
-              {jobs.length ? jobs.map((j) => <Badge key={j.id} tone="outline">{j.title}</Badge>) : <p className="text-[13px] text-muted-foreground">عنوانی به این تیم وصل نشده است.</p>}
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title="موقعیت‌های شغلی" action={<Link to="/positions" className="text-[13px] font-medium text-brand hover:underline">همه</Link>} />
-            <ul className="space-y-1 px-3 pb-4">
-              {positions.length === 0 && <li className="px-2 text-[13px] text-muted-foreground">موقعیتی برای این تیم ثبت نشده است.</li>}
-              {positions.map((p) => {
-                const job = data.jobTitles.find((j) => j.id === p.jobTitleId);
-                return (
-                  <li key={p.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13.5px]">
-                    <span className="min-w-0 truncate">
-                      {job?.title} · {levelFa(p.level)}
-                      <span className="text-muted-foreground"> · {COLLAB[p.collab]}</span>
-                    </span>
-                    <Tooltip content={p.open ? "این موقعیت متقاضی جدید می‌پذیرد." : "این موقعیت بسته شده است."}>
-                      <span>
-                        <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
-                      </span>
-                    </Tooltip>
-                  </li>
-                );
-              })}
-            </ul>
-          </Card>
-        </div>
-      </div>
-      {editing && <TeamDialog team={team} onClose={() => setEditing(false)} />}
-    </div>
-  );
-}

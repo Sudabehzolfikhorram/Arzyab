@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createSeed, DATA_VERSION, SAMPLE_ACCOUNTS } from "@/data/seed";
-import { isStageSubmitted, candidateName } from "@/data/logic";
+import { isStageSubmitted, candidateName, stageStatus } from "@/data/logic";
 import { STAGE_LABEL } from "@/data/meta";
 import type {
   AppNotification,
@@ -16,7 +16,7 @@ import type {
   Submission,
   Team,
 } from "@/data/types";
-import { dayOffset } from "./fa";
+import { dayOffset, faNum } from "./fa";
 
 const DATA_KEY = "arzyab.data";
 const SESSION_KEY = "arzyab.session";
@@ -57,6 +57,7 @@ interface Store {
   resolvedTheme: "light" | "dark";
   setTheme: (t: Theme) => void;
   signIn: (email: string, password: string, remember?: boolean) => { ok: true; mustSetPassword: boolean } | { ok: false; error: string; field: "email" | "password" | "access" };
+  signInAs: (userId: string) => void;
   setPassword: (pw: string) => void;
   signOut: () => void;
   switchUser: (userId: string) => void;
@@ -121,41 +122,13 @@ function makeActions(update: Store["update"], getMe: () => Employee | undefined)
           c.stages.forEach((s) => {
             if (!isStageSubmitted(s)) s.cancelled = true;
           });
-          const emp = c.employeeId ? d.employees.find((e) => e.id === c.employeeId) : undefined;
-          if (emp && emp.status === "probation") emp.status = "ended";
         } else {
           c.stages.forEach((s) => {
             s.cancelled = false;
           });
           const pos = d.positions.find((p) => p.id === c.positionId);
           const team = d.teams.find((t) => t.id === pos?.teamId);
-          let emp = c.employeeId ? d.employees.find((e) => e.id === c.employeeId) : undefined;
-          if (emp) emp.status = "probation";
-          else if (pos) {
-            emp = {
-              id: newId("e"),
-              name: candidateName(c),
-              email: c.email,
-              nationalId: c.nationalId,
-              phone: c.phone,
-              roles: [],
-              teamIds: [pos.teamId],
-              jobTitleId: pos.jobTitleId,
-              level: pos.level,
-              collab: pos.collab,
-              hub: pos.hub,
-              startDate: dayOffset(0).getTime(),
-              status: "probation",
-              nextReviewDate: dayOffset(90).getTime(),
-              reviews: [],
-              fromCandidateId: c.id,
-            };
-            d.employees.push(emp);
-            c.employeeId = emp.id;
-          }
-          if (team && emp) {
-            notify(d, { userId: team.leadId, text: `${emp.name} به تیم ${team.name} پیوست. ارزیابی استقرار سه ماه دیگر است.`, href: `/employees/${emp.id}`, tone: "success" });
-          }
+          if (team) notify(d, { userId: team.leadId, text: `${candidateName(c)} برای تیم ${team.name} پذیرفته شد.`, href: `/candidates/${c.id}`, tone: "success" });
         }
         d.employees
           .filter((e) => e.roles.includes("hr"))
@@ -309,6 +282,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false);
 
   useEffect(() => writeJSON(DATA_KEY, data), [data]);
+
+  // Automatic system reminder: once the submit window after an interview has passed, the evaluator is notified (once per stage).
+  useEffect(() => {
+    const due: AppNotification[] = [];
+    for (const c of data.candidates) {
+      if (c.decision !== "pending") continue;
+      c.stages.forEach((s, i) => {
+        if (stageStatus(c, i) !== "late") return;
+        for (const x of s.submissions) {
+          const id = `auto-${s.id}-${x.userId}`;
+          if (x.submittedAt || data.notifications.some((n) => n.id === id)) continue;
+          due.push({
+            id, userId: x.userId, at: Date.now(), read: false, tone: "danger", href: `/candidates/${c.id}/stage/${s.id}`,
+            text: `یادآوری خودکار: مهلت ${faNum(data.system.submitWindowDays)} روزه ثبت نتیجه ${STAGE_LABEL[s.type]} ${candidateName(c)} تمام شده است.`,
+          });
+        }
+      });
+    }
+    if (due.length) setData((prev) => ({ ...prev, notifications: [...due, ...prev.notifications] }));
+  }, [data.candidates, data.notifications, data.system.submitWindowDays]);
   useEffect(() => {
     if (session) writeJSON(SESSION_KEY, session);
     else {
@@ -369,7 +362,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const expected = changed[normalized] ?? account.password;
       if (password !== expected) return { ok: false, error: "رمز عبور درست نیست.", field: "password" };
       if (!user.roles.length) return { ok: false, error: "این حساب به پنل ارزیاب دسترسی ندارد. اگر فکر می‌کنید اشتباه است، با منابع انسانی تماس بگیرید.", field: "access" };
-      const must = !!account.mustSetPassword && !changed[normalized];
+      const must = false;
       if (!remember) {
         try {
           sessionStorage.setItem("arzyab.alive", "1");
@@ -404,6 +397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     signIn,
     setPassword,
     signOut: () => setSession(null),
+    signInAs: (userId) => setSession({ userId }),
     switchUser: (userId) => setSession({ userId }),
     update,
     actions,

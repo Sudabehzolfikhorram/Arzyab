@@ -7,14 +7,11 @@ import { can, type Area } from "@/data/logic";
 import { StoreProvider, useStore } from "@/lib/store";
 import { LoginPage } from "@/pages/Login";
 import { SetPasswordPage } from "@/pages/SetPassword";
+import { ForgotPasswordPage } from "@/pages/Login";
 import { NoAccess, NotFound } from "@/pages/System";
 const DashboardPage = lazy(() => import("@/pages/Dashboard").then((m) => ({ default: m.DashboardPage })));
 const InboxPage = lazy(() => import("@/pages/Inbox").then((m) => ({ default: m.InboxPage })));
-const MyTeamPage = lazy(() => import("@/pages/MyTeam").then((m) => ({ default: m.MyTeamPage })));
 const TeamsPage = lazy(() => import("@/pages/Teams").then((m) => ({ default: m.TeamsPage })));
-const TeamDetailPage = lazy(() => import("@/pages/Teams").then((m) => ({ default: m.TeamDetailPage })));
-const EmployeesPage = lazy(() => import("@/pages/Employees").then((m) => ({ default: m.EmployeesPage })));
-const EmployeeProfilePage = lazy(() => import("@/pages/Employees").then((m) => ({ default: m.EmployeeProfilePage })));
 const CandidatesPage = lazy(() => import("@/pages/Candidates").then((m) => ({ default: m.CandidatesPage })));
 const CandidateDetailPage = lazy(() => import("@/pages/CandidateDetail").then((m) => ({ default: m.CandidateDetailPage })));
 const NewCandidatePage = lazy(() => import("@/pages/NewCandidate").then((m) => ({ default: m.NewCandidatePage })));
@@ -23,7 +20,8 @@ const ProbationFormPage = lazy(() => import("@/pages/ProbationForm").then((m) =>
 const PositionsPage = lazy(() => import("@/pages/Positions").then((m) => ({ default: m.PositionsPage })));
 const FormsPage = lazy(() => import("@/pages/Forms").then((m) => ({ default: m.FormsPage })));
 const FormBuilderPage = lazy(() => import("@/pages/Forms").then((m) => ({ default: m.FormBuilderPage })));
-const CatalogPage = lazy(() => import("@/pages/Catalog").then((m) => ({ default: m.CatalogPage })));
+const JobTitlesPage = lazy(() => import("@/pages/JobTitles").then((m) => ({ default: m.JobTitlesPage })));
+const JobTitleEditPage = lazy(() => import("@/pages/JobTitles").then((m) => ({ default: m.JobTitleEditPage })));
 const SettingsPage = lazy(() => import("@/pages/Settings").then((m) => ({ default: m.SettingsPage })));
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -62,6 +60,7 @@ export default function App() {
             <Routes>
               <Route path="/login" element={<LoginPage />} />
               <Route path="/set-password" element={<SetPasswordPage />} />
+              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
               <Route
                 element={
                   <RequireAuth>
@@ -71,12 +70,12 @@ export default function App() {
               >
                 <Route index element={<DashboardPage />} />
                 <Route path="inbox" element={<Guard area="inbox"><InboxPage /></Guard>} />
-                <Route path="my-team" element={<Guard area="myTeam"><MyTeamPage /></Guard>} />
                 <Route path="teams" element={<Guard area="teams"><TeamsPage /></Guard>} />
-                <Route path="teams/:id" element={<Guard area="teams"><TeamDetailPage /></Guard>} />
-                <Route path="employees" element={<Guard area="employees"><EmployeesPage /></Guard>} />
-                <Route path="employees/:id" element={<Guard area="employees"><EmployeeProfilePage /></Guard>} />
-                <Route path="employees/:id/review" element={<Guard area="myTeam"><ProbationFormPage /></Guard>} />
+                <Route path="teams/:id" element={<Guard area="teams"><TeamsPage /></Guard>} />
+                <Route path="my-team" element={<Navigate to="/teams" replace />} />
+                <Route path="employees/*" element={<Navigate to="/teams" replace />} />
+                {/* The probation review is on hold until its new version arrives; kept reachable only by direct link. */}
+                <Route path="review/:id" element={<Guard area="myTeam"><ProbationFormPage /></Guard>} />
                 <Route path="candidates" element={<Guard area="candidates"><CandidatesPage /></Guard>} />
                 <Route path="candidates/new" element={<Guard area="candidateCreate"><NewCandidatePage /></Guard>} />
                 <Route path="candidates/:id" element={<Guard area="candidates"><CandidateDetailPage /></Guard>} />
@@ -85,7 +84,10 @@ export default function App() {
                 <Route path="forms" element={<Guard area="forms"><FormsPage /></Guard>} />
                 <Route path="forms/new" element={<Guard area="formsEdit"><FormBuilderPage /></Guard>} />
                 <Route path="forms/:id" element={<Guard area="forms"><FormBuilderPage /></Guard>} />
-                <Route path="catalog" element={<Guard area="catalog"><CatalogPage /></Guard>} />
+                <Route path="job-titles" element={<Guard area="catalog"><JobTitlesPage /></Guard>} />
+                <Route path="job-titles/new" element={<Guard area="catalogEdit"><JobTitleEditPage /></Guard>} />
+                <Route path="job-titles/:id" element={<Guard area="catalog"><JobTitleEditPage /></Guard>} />
+                <Route path="catalog" element={<Navigate to="/job-titles" replace />} />
                 <Route path="settings" element={<SettingsPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>

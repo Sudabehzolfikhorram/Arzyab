@@ -77,9 +77,8 @@ export interface JobTitle {
 
 export interface Criterion {
   id: string;
-  section: 0 | 1 | 2 | 3;
+  section: 0 | 1 | 2;
   title: string;
-  level: Level | "all";
   weight: 1 | 2 | 3 | 4 | 5;
   description: string;
 }
@@ -90,6 +89,11 @@ export interface AssessmentForm {
   description: string;
   version: number;
   teamId?: string;
+  /** the single level this form targets (e.g. a form for junior product designers) */
+  level: Level | "all";
+  status: "draft" | "published";
+  /** the form this one was created from */
+  basedOnId?: string;
   criteria: Criterion[];
   updatedAt: number;
 }
@@ -166,7 +170,6 @@ export interface Reminder {
   id: string;
   title: string;
   date: number;
-  time?: string;
   repeat: "none" | "daily" | "weekly" | "monthly";
   ownerId: string;
 }
@@ -199,5 +202,5 @@ export interface DataState {
   notifications: AppNotification[];
   hubs: string[];
   reminderSettings: Record<string, ReminderSettings>;
-  system: { dueWorkingDays: number; reviewCycleMonths: number; unreviewedAlertMonths: number };
+  system: { submitWindowDays: number; reviewCycleMonths: number; unreviewedAlertMonths: number };
 }

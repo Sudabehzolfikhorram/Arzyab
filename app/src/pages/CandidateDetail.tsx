@@ -4,14 +4,14 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CandidateStatusBadge, StageChip, StageStatusBadge, VerdictBadge } from "@/components/domain";
-import { ScoreRing, Switch, Tabs } from "@/components/ui/controls";
+import { Switch, Tabs } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
 import { ConfirmDialog, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip } from "@/components/ui/overlays";
 import { Avatar, Badge, Button, Card, CardHeader, Field, Input, PageHeader, Stat, Textarea } from "@/components/ui/primitives";
-import { can, candidateName, isStageSubmitted, processDays, rejectedStages, stageDueAt, stageOpenedAt, stageProgress, stageStatus, stageSubmittedAt, techScore, visibleCandidates } from "@/data/logic";
-import { COLLAB, STAGE_COLOR, STAGE_LABEL, STAGE_SHORT, TECH_THRESHOLDS, levelFa } from "@/data/meta";
+import { can, candidateName, isStageSubmitted, processDays, rejectedStages, stageDueAt, stageOpenedAt, stageProgress, stageStatus, stageSubmittedAt, currentStageIndex, visibleCandidates } from "@/data/logic";
+import { COLLAB, STAGE_COLOR, STAGE_LABEL, STAGE_SHORT, levelFa } from "@/data/meta";
 import type { Candidate } from "@/data/types";
-import { DAY, addWorkingDays, daysBetween, faDate, faDayMonth, faNum, faTime, relativeTime } from "@/lib/fa";
+import { DAY, daysBetween, dueLabel, faDate, faDayMonth, faNum, relativeTime } from "@/lib/fa";
 import { useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
@@ -39,7 +39,6 @@ export function CandidateDetailPage() {
   const pos = data.positions.find((p) => p.id === c.positionId);
   const job = data.jobTitles.find((j) => j.id === pos?.jobTitleId);
   const team = data.teams.find((t) => t.id === pos?.teamId);
-  const score = techScore(c);
   const prog = stageProgress(c);
   const rejected = rejectedStages(c);
   const isCeo = can(me, "finalDecision");
@@ -54,6 +53,7 @@ export function CandidateDetailPage() {
         }
         title={
           <span className="flex flex-wrap items-center gap-3">
+            <Avatar name={candidateName(c)} size={44} />
             {candidateName(c)}
             <CandidateStatusBadge c={c} />
           </span>
@@ -99,13 +99,7 @@ export function CandidateDetailPage() {
 
       {/* summary strip */}
       <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Card className="col-span-2 flex items-center gap-4 p-4 sm:col-span-1">
-          <ScoreRing value={score ?? null} size={64} stroke={7} color={score == null ? "var(--muted-foreground)" : score >= TECH_THRESHOLDS.approve ? "var(--success)" : score >= TECH_THRESHOLDS.training ? "var(--warning)" : "var(--destructive)"} />
-          <div>
-            <p className="text-[12.5px] text-muted-foreground">امتیاز فنی</p>
-            <p className="text-[14px] font-medium">{score == null ? "هنوز ثبت نشده" : score >= TECH_THRESHOLDS.approve ? "در حد تأیید" : score >= TECH_THRESHOLDS.training ? "نیاز به آموزش" : "کمتر از حد قبول"}</p>
-          </div>
-        </Card>
+        <NowCard c={c} />
         <Card className="p-4">
           <p className="text-[12.5px] text-muted-foreground">مراحل ثبت‌شده</p>
           <p className="text-[22px] font-bold leading-9">
@@ -167,6 +161,37 @@ export function CandidateDetailPage() {
   );
 }
 
+function NowCard({ c }: { c: Candidate }) {
+  const { data } = useStore();
+  const i = currentStageIndex(c);
+  if (c.decision !== "pending" || i < 0)
+    return (
+      <Card className="col-span-2 flex items-center gap-3 p-4 sm:col-span-1">
+        <span className="flex size-11 items-center justify-center rounded-full bg-foreground text-background">
+          <Icon icon={Judge} size={20} variant="Bold" />
+        </span>
+        <div>
+          <p className="text-[12.5px] text-muted-foreground">الان نوبت</p>
+          <p className="text-[14px] font-bold">{c.decision === "pending" ? "تصمیم نهایی مدیرعامل" : "فرایند تمام شده"}</p>
+        </div>
+      </Card>
+    );
+  const s = c.stages[i];
+  const st = stageStatus(c, i);
+  const who = s.submissions.filter((x) => !x.submittedAt).map((x) => data.employees.find((e) => e.id === x.userId)?.name ?? "");
+  const due = stageDueAt(c, i, data.system.submitWindowDays);
+  return (
+    <Card className="col-span-2 flex items-center gap-3 p-4 sm:col-span-1">
+      <Avatar name={who[0] ?? "?"} size={44} />
+      <div className="min-w-0">
+        <p className="text-[12.5px] text-muted-foreground">الان نوبت · {STAGE_SHORT[s.type]}</p>
+        <p className="truncate text-[14px] font-bold">{who.join("، ")}</p>
+        <p className={cn("text-[12px]", st === "late" ? "font-medium text-destructive-text" : "text-muted-foreground")}>{st === "late" && due ? dueLabel(due).text : `مصاحبه ${faDayMonth(s.interviewDate)}`}</p>
+      </div>
+    </Card>
+  );
+}
+
 // ───── stages ─────
 function StagesList({ c }: { c: Candidate }) {
   const { data } = useStore();
@@ -177,14 +202,13 @@ function StagesList({ c }: { c: Candidate }) {
       {c.stages.map((s, i) => {
         const st = stageStatus(c, i);
         const submitted = s.submissions.filter((x) => x.submittedAt).length;
-        const due = stageDueAt(c, i, data.system.dueWorkingDays);
+        const due = stageDueAt(c, i, data.system.submitWindowDays);
         const mine = s.submissions.find((x) => x.userId === me.id);
         const canSubmit = mine && !mine.submittedAt && (st === "ready" || st === "late") && c.decision === "pending";
         return (
           <motion.li key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="relative">
             <Card className={cn("overflow-hidden", st === "cancelled" && "opacity-60", st === "late" && "border-destructive/40")}>
               <div className="flex">
-                <span className="w-1.5 shrink-0" style={{ background: STAGE_COLOR[s.type] }} />
                 <div className="min-w-0 flex-1 p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -195,7 +219,7 @@ function StagesList({ c }: { c: Candidate }) {
                         <h3 className="text-[15px] font-bold">{STAGE_LABEL[s.type]}</h3>
                         <p className="text-[12.5px] text-muted-foreground">
                           <Icon icon={Calendar1} size={13} className="me-1 inline-block align-[-2px]" />
-                          مصاحبه {faDate(s.interviewDate)}، ساعت {faTime(s.interviewDate)}
+                          مصاحبه {faDate(s.interviewDate)}
                           {due && st !== "submitted" && st !== "cancelled" && <> · مهلت ثبت {faDayMonth(due)}</>}
                         </p>
                       </div>
@@ -345,13 +369,13 @@ function DecisionCard({ c }: { c: Candidate }) {
         title={confirm === "accepted" ? `${candidateName(c)} پذیرفته شود؟` : `${candidateName(c)} رد شود؟`}
         description={
           confirm === "accepted"
-            ? "متقاضی به فهرست همکاران تیم اضافه می‌شود و دوره استقرار سه‌ماهه‌اش از امروز شروع می‌شود. سرپرست تیم خبردار می‌شود."
+            ? "نتیجه نهایی «پذیرش» ثبت می‌شود و سرپرست تیم و منابع انسانی خبردار می‌شوند."
             : "مراحلی که هنوز ثبت نشده‌اند لغو می‌شوند. بعداً می‌توانید تصمیم را تغییر دهید."
         }
         confirmLabel={confirm === "accepted" ? "بله، پذیرفته شود" : "بله، رد شود"}
         onConfirm={() => {
           actions.finalDecision(c.id, confirm!, reason.trim());
-          toast.success(confirm === "accepted" ? `همکار جدید ساخته شد. ارزیابی استقرار او ${faDate(Date.now() + 90 * DAY)} است.` : `تصمیم «رد» برای ${candidateName(c)} ثبت شد.`);
+          toast.success(confirm === "accepted" ? `${candidateName(c)} پذیرفته شد.` : `تصمیم «رد» برای ${candidateName(c)} ثبت شد.`);
           setConfirm(null);
           setChanging(false);
         }}
@@ -370,7 +394,7 @@ function Timeline({ c }: { c: Candidate }) {
       const st = stageStatus(c, i);
       const opened = stageOpenedAt(c, i);
       const done = stageSubmittedAt(s);
-      const due = stageDueAt(c, i, data.system.dueWorkingDays);
+      const due = stageDueAt(c, i, data.system.submitWindowDays);
       let start: number, end: number, kind: "done" | "active" | "planned" | "cancelled";
       if (st === "cancelled") {
         start = cursor;
@@ -386,13 +410,13 @@ function Timeline({ c }: { c: Candidate }) {
         kind = "active";
       } else {
         start = Math.max(cursor, Date.now());
-        end = addWorkingDays(new Date(start), data.system.dueWorkingDays).getTime();
+        end = start + (data.system.submitWindowDays + 2) * DAY;
         kind = "planned";
       }
       cursor = end;
       return { s, i, st, start, end, kind, opened, done, due };
     });
-  }, [c, data.system.dueWorkingDays]);
+  }, [c, data.system.submitWindowDays]);
 
   const min = Math.min(c.createdAt, ...rows.map((r) => r.start));
   const max = Math.max(...rows.map((r) => r.end), Date.now()) + DAY;
@@ -595,7 +619,7 @@ function History({ c }: { c: Candidate }) {
               </span>
               <p className="text-[13.5px] font-medium">{h.text}</p>
               <p className="text-[12.5px] text-muted-foreground">
-                {who?.name ?? "—"} · {faDate(h.at)}، ساعت {faTime(h.at)}
+                {who?.name ?? "—"} · {faDate(h.at)}
               </p>
             </motion.li>
           );

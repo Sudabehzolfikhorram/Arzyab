@@ -1,12 +1,12 @@
 import { Command } from "cmdk";
-import { ArrowDown2, ArrowLeft2, ArrowRight2, Calendar1, CloseCircle, SearchNormal1, TickCircle, TickSquare } from "iconsax-react";
+import { ArrowDown2, ArrowLeft2, ArrowRight2, Calendar1, CloseCircle, InfoCircle, SearchNormal1, TickCircle, TickSquare } from "iconsax-react";
 import { motion } from "motion/react";
-import { Checkbox as CB, Switch as SW } from "radix-ui";
+import { Checkbox as CB, Slider as SL, Switch as SW } from "radix-ui";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { faDate, faNum, jalaliParts, persianWeekIndex, startOfToday, toLatinDigits, DAY } from "@/lib/fa";
 import { Icon } from "./icon";
-import { Popover, PopoverContent, PopoverTrigger } from "./overlays";
+import { Popover, PopoverContent, PopoverTrigger, Tooltip } from "./overlays";
 import { Avatar } from "./primitives";
 
 // ───── Switch ─────
@@ -412,5 +412,99 @@ export function ScoreRing({ value, size = 140, stroke = 12, color = "var(--brand
         {sub}
       </div>
     </div>
+  );
+}
+
+// ───── Range slider with a value bubble above the thumb and tick labels below ─────
+export function RangeSlider({
+  value,
+  onChange,
+  min = 1,
+  max = 5,
+  step = 1,
+  color = "var(--brand)",
+  "aria-label": ariaLabel,
+  invalid,
+  disabled,
+  className,
+  ticks = true,
+}: {
+  value: number | undefined;
+  onChange: (v: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
+  color?: string;
+  "aria-label"?: string;
+  invalid?: boolean;
+  disabled?: boolean;
+  className?: string;
+  ticks?: boolean;
+}) {
+  const unset = value == null;
+  const v = value ?? min;
+  const pct = ((v - min) / (max - min)) * 100;
+  const values = Array.from({ length: Math.floor((max - min) / step) + 1 }, (_, i) => min + i * step);
+  return (
+    <div className={cn("w-full select-none pt-8", className)} data-invalid={invalid || undefined}>
+      <SL.Root
+        dir="rtl"
+        min={min}
+        max={max}
+        step={step}
+        value={[v]}
+        disabled={disabled}
+        onValueChange={([n]) => onChange(n)}
+        onPointerDown={() => unset && onChange(v)}
+        aria-label={ariaLabel}
+        className="relative flex h-5 w-full touch-none items-center data-[disabled]:opacity-60"
+      >
+        <SL.Track className={cn("relative h-1.5 grow overflow-hidden rounded-full bg-muted ring-1 ring-inset ring-border", invalid && "ring-destructive/60")}>
+          <SL.Range className="absolute h-full rounded-full transition-[background-color]" style={{ background: unset ? "transparent" : color }} />
+        </SL.Track>
+        <SL.Thumb
+          className={cn(
+            "group/thumb relative block size-5 rounded-full border-2 bg-card shadow-sm transition-[box-shadow,transform] hover:scale-110 focus-visible:outline-none focus-visible:ring-[5px] focus-visible:ring-brand/20",
+            unset && "border-dashed border-border-strong",
+          )}
+          style={unset ? undefined : { borderColor: color }}
+          onKeyDown={() => unset && onChange(v)}
+        >
+          <span
+            className={cn(
+              "pointer-events-none absolute bottom-[calc(100%+8px)] left-1/2 flex h-6 min-w-7 -translate-x-1/2 items-center justify-center rounded-md px-1.5 text-[12.5px] font-bold text-white shadow-sm",
+              "after:absolute after:top-full after:left-1/2 after:-translate-x-1/2 after:border-4 after:border-transparent after:border-t-[var(--bubble)]",
+            )}
+            style={{ background: unset ? "var(--muted-foreground)" : color, ["--bubble" as string]: unset ? "var(--muted-foreground)" : color }}
+          >
+            {unset ? "؟" : faNum(v)}
+          </span>
+        </SL.Thumb>
+      </SL.Root>
+      {ticks && (
+        <div className="relative mt-1.5 h-4 text-[11.5px] text-muted-foreground" aria-hidden="true">
+          {values.map((t) => {
+            const p = ((t - min) / (max - min)) * 100;
+            return (
+              <span key={t} className={cn("absolute tabular-nums", !unset && t === v && "font-bold text-foreground")} style={{ right: `calc(${p}% - ${(p / 100) * 20 - 10}px)`, transform: "translateX(50%)" }}>
+                {faNum(t)}
+              </span>
+            );
+          })}
+        </div>
+      )}
+      <span className="sr-only">{`${faNum(Math.round(pct))}٪`}</span>
+    </div>
+  );
+}
+
+// ───── Small info icon with an explanation on hover/focus ─────
+export function InfoTip({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <Tooltip content={<span className="block max-w-64 leading-6">{children}</span>}>
+      <button type="button" className={cn("inline-flex size-5 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30", className)} aria-label="توضیح">
+        <Icon icon={InfoCircle} size={16} />
+      </button>
+    </Tooltip>
   );
 }

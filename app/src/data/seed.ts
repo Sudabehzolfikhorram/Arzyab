@@ -15,7 +15,7 @@ import type {
   Team,
 } from "./types";
 
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
 
 const d = (offset: number, h = 10, m = 0) => dayOffset(offset, h, m).getTime();
 
@@ -59,7 +59,7 @@ const employees: Employee[] = [
   emp({ id: "u-ceo", name: "آرمان صدری", email: "ceo@algonet.ir", roles: ["ceo"], teamIds: [], jobTitleId: "j-ceo", level: "lead", startDate: d(-2400), nationalId: "0011122233" }),
   emp({ id: "u-hr", name: "محمد محب‌علی", email: "mohebali@algonet.ir", roles: ["hr"], teamIds: ["t-hr"], jobTitleId: "j-hr-rec", level: "senior", startDate: d(-1300), nationalId: "0021234567" }),
   emp({ id: "u-hr2", name: "نرگس امیری", email: "narges@algonet.ir", roles: ["hr", "lead"], teamIds: ["t-hr"], jobTitleId: "j-hr-rec", level: "lead", startDate: d(-1500) }),
-  emp({ id: "u-sud", name: "سودابه زلفی خرم", email: "sudabeh@algonet.ir", roles: ["psych", "tech"], teamIds: ["t-design"], subgroupId: "sg-ui", jobTitleId: "j-pd", level: "senior", startDate: d(-980), nationalId: "0023456789" }),
+  emp({ id: "u-sud", name: "سودابه زلفی خرم", email: "sudabeh@algonet.ir", roles: ["tech"], teamIds: ["t-design"], subgroupId: "sg-ui", jobTitleId: "j-pd", level: "senior", startDate: d(-980), nationalId: "0023456789" }),
   emp({ id: "u-psy2", name: "مینا شریفی", email: "sharifi@algonet.ir", roles: ["psych"], teamIds: ["t-hr"], jobTitleId: "j-hr-proc", level: "senior", startDate: d(-1100) }),
   emp({ id: "u-shahed", name: "شاهد رحیمی", email: "shahed@algonet.ir", roles: ["lead"], teamIds: ["t-infra"], jobTitleId: "j-devops", level: "lead", startDate: d(-1800), nationalId: "0034567891" }),
   emp({ id: "u-nima", name: "نیما کاظمی", email: "nima@algonet.ir", roles: ["tech"], teamIds: ["t-infra"], subgroupId: "sg-be", jobTitleId: "j-be", level: "senior+", startDate: d(-1200) }),
@@ -72,7 +72,7 @@ const employees: Employee[] = [
   // regular team members (no panel access)
   emp({
     id: "e-reza", name: "رضا احمدی", email: "reza@algonet.ir", teamIds: ["t-infra"], subgroupId: "sg-ops", jobTitleId: "j-devops", level: "junior+",
-    startDate: d(-88), status: "probation", nextReviewDate: d(2), hub: HUBS[1], birthDate: d(-9100), birthPlace: "تهران", residence: "تهران، سعادت‌آباد",
+    startDate: d(-88), nextReviewDate: d(2), hub: HUBS[1], birthDate: d(-9100), birthPlace: "تهران", residence: "تهران، سعادت‌آباد",
   }),
   emp({
     id: "e-sara", name: "سارا کریمی", email: "karimi@algonet.ir", teamIds: ["t-infra"], subgroupId: "sg-be", jobTitleId: "j-be", level: "mid", startDate: d(-420), nextReviewDate: d(30),
@@ -112,13 +112,13 @@ const employees: Employee[] = [
     ],
   }),
   emp({
-    id: "e-mina", name: "مینا صالحی", email: "salehi@algonet.ir", teamIds: ["t-infra"], subgroupId: "sg-be", jobTitleId: "j-be", level: "junior+", startDate: d(-38), status: "probation",
+    id: "e-mina", name: "مینا صالحی", email: "salehi@algonet.ir", teamIds: ["t-infra"], subgroupId: "sg-be", jobTitleId: "j-be", level: "junior+", startDate: d(-38),
     nextReviewDate: d(52), fromCandidateId: "c-mina", hub: HUBS[0],
   }),
   emp({ id: "e-yasaman", name: "یاسمن فلاحی", email: "fallahi@algonet.ir", teamIds: ["t-design"], subgroupId: "sg-ui", jobTitleId: "j-ui", level: "mid", startDate: d(-500), nextReviewDate: d(20),
     reviews: [review("r-y1", "performance", 3, "u-elham", d(-70), [4, 4, 4, 5, 4, 4, 4, 4], "continue")] }),
-  emp({ id: "e-elnaz", name: "الناز رحمانی", email: "rahmani@algonet.ir", teamIds: ["t-design"], subgroupId: "sg-product", jobTitleId: "j-pd", level: "mid", startDate: d(-5), status: "probation", nextReviewDate: d(85), fromCandidateId: "c-elnaz" }),
-  emp({ id: "e-masoumeh", name: "معصومه رودبارکی", email: "roudbaraki@algonet.ir", teamIds: ["t-hr"], jobTitleId: "j-hr-proc", level: "mid", startDate: d(-92), status: "probation", nextReviewDate: d(-1) }),
+  emp({ id: "e-elnaz", name: "الناز رحمانی", email: "rahmani@algonet.ir", teamIds: ["t-design"], subgroupId: "sg-product", jobTitleId: "j-pd", level: "mid", startDate: d(-5), nextReviewDate: d(85), fromCandidateId: "c-elnaz" }),
+  emp({ id: "e-masoumeh", name: "معصومه رودبارکی", email: "roudbaraki@algonet.ir", teamIds: ["t-hr"], jobTitleId: "j-hr-proc", level: "mid", startDate: d(-92), nextReviewDate: d(-1) }),
   emp({ id: "e-farid", name: "فرید عباسی", email: "abbasi@algonet.ir", teamIds: ["t-data"], subgroupId: "sg-ml", jobTitleId: "j-ml", level: "mid+", startDate: d(-640), nextReviewDate: d(8),
     reviews: [review("r-f1", "performance", 4, "u-mahdi", d(-95), [4, 4, 3, 4, 4, 4, 4, 4], "continue")] }),
 ];
@@ -176,13 +176,14 @@ const jobTitles: JobTitle[] = [
 
 // ───── forms ─────
 let cid = 0;
-const c = (section: Criterion["section"], title: string, weight: Criterion["weight"], level: Criterion["level"] = "all", description = ""): Criterion => ({
-  id: `cr-${++cid}`, section, title, weight, level, description,
+/** old four-section numbering → merged three sections (knowledge + skill are one now) */
+const c = (oldSection: 0 | 1 | 2 | 3, title: string, weight: Criterion["weight"], _level?: string, description = ""): Criterion => ({
+  id: `cr-${++cid}`, section: (oldSection <= 1 ? 0 : oldSection - 1) as Criterion["section"], title, weight, description,
 });
 
 const forms: AssessmentForm[] = [
   {
-    id: "f-be", title: "ارزیابی بک‌اند", description: "برای موقعیت‌های توسعه‌دهنده بک‌اند.", version: 2, teamId: "t-infra", updatedAt: d(-40),
+    id: "f-be", title: "ارزیابی بک‌اند", description: "برای موقعیت‌های توسعه‌دهنده بک‌اند.", version: 2, teamId: "t-infra", level: "all", status: "published", updatedAt: d(-40),
     criteria: [
       c(0, "طراحی API و الگوهای REST", 5, "all", "توانایی طراحی API تمیز و نسخه‌پذیر."),
       c(0, "پایگاه داده و بهینه‌سازی کوئری", 4),
@@ -196,7 +197,7 @@ const forms: AssessmentForm[] = [
     ],
   },
   {
-    id: "f-ops", title: "ارزیابی DevOps", description: "", version: 1, teamId: "t-infra", updatedAt: d(-120),
+    id: "f-ops", title: "ارزیابی DevOps", description: "برای مهندسان DevOps سطح سینیور.", version: 1, teamId: "t-infra", level: "senior", status: "published", updatedAt: d(-120),
     criteria: [
       c(0, "شبکه و لینوکس", 5),
       c(0, "Kubernetes", 4, "mid"),
@@ -208,7 +209,7 @@ const forms: AssessmentForm[] = [
     ],
   },
   {
-    id: "f-fe", title: "ارزیابی فرانت‌اند", description: "", version: 1, teamId: "t-infra", updatedAt: d(-200),
+    id: "f-fe", title: "ارزیابی فرانت‌اند", description: "", version: 1, teamId: "t-infra", level: "mid", status: "published", updatedAt: d(-200),
     criteria: [
       c(0, "JavaScript و TypeScript", 5),
       c(0, "React و مدیریت state", 4),
@@ -219,7 +220,7 @@ const forms: AssessmentForm[] = [
     ],
   },
   {
-    id: "f-design", title: "ارزیابی پروداکت دیزاین", description: "طراحی تجربه کاربر و رابط.", version: 1, teamId: "t-design", updatedAt: d(-60),
+    id: "f-design", title: "ارزیابی پروداکت دیزاین", description: "طراحی تجربه کاربر و رابط.", version: 1, teamId: "t-design", level: "mid", status: "published", updatedAt: d(-60),
     criteria: [
       c(0, "اصول تجربه کاربری", 5),
       c(0, "پژوهش کاربر", 3, "mid"),
@@ -232,7 +233,7 @@ const forms: AssessmentForm[] = [
     ],
   },
   {
-    id: "f-data", title: "ارزیابی علم داده", description: "", version: 1, teamId: "t-data", updatedAt: d(-15),
+    id: "f-data", title: "ارزیابی علم داده", description: "", version: 1, teamId: "t-data", level: "mid+", status: "published", updatedAt: d(-15),
     criteria: [
       c(0, "آمار و احتمال", 5),
       c(0, "یادگیری ماشین", 5),
@@ -240,6 +241,15 @@ const forms: AssessmentForm[] = [
       c(2, "Python و کتابخانه‌های داده", 4),
       c(2, "SQL", 3),
       c(3, "بیان نتایج برای مخاطب غیرفنی", 3),
+    ],
+  },
+  {
+    id: "f-ui-jr", title: "ارزیابی UI دیزاینر جونیور", description: "نسخه سبک‌تر فرم پروداکت دیزاین برای سطح جونیور.", version: 1, teamId: "t-design", level: "junior", status: "draft", basedOnId: "f-design", updatedAt: d(-2),
+    criteria: [
+      c(1, "طراحی رابط و تایپوگرافی", 5),
+      c(2, "Figma", 5),
+      c(2, "دیزاین سیستم", 3),
+      c(3, "پذیرش بازخورد", 3),
     ],
   },
 ];
@@ -282,13 +292,11 @@ const candidates: Candidate[] = [
     id: "c-arash", firstName: "آرش", lastName: "کیانی", nationalId: "0071234598", phone: "09351234876", email: "arash.kiani@outlook.com", degree: "کارشناسی", field: "مهندسی کامپیوتر",
     experienceYears: 7, experienceMonths: 0, resumeReceivedAt: d(-17), positionId: "p-ops", decision: "pending", createdAt: d(-14, 10), links: ["https://github.com/arashk"],
     stages: [
-      st("tech", d(-12, 10), [
-        sub("u-ali", d(-10, 16), "approve", 73, "تسلط خوب بر Kubernetes، در Terraform نیاز به تمرین دارد."),
-        sub("u-nima", d(-9, 12), "approve", 78, "حل مسئله منطقی و آشنایی عمیق با لینوکس."),
-      ]),
-      st("psych", d(-9, 10), [sub("u-sud", d(-8, 13), "approve", undefined, "ثبات هیجانی خوب و رغبت بالا به کار فنی.")]),
-      st("hr", d(-5, 11), [sub("u-hr", d(-3, 10), "approve", undefined, "الزامات همکاری را پذیرفت."), sub("u-hr2")]),
-      st("ceo", d(4, 12), [sub("u-ceo")]),
+      st("tech", d(-12, 10), [sub("u-nima", d(-9, 12), "approve", 78, "حل مسئله منطقی و آشنایی عمیق با لینوکس و Kubernetes.")]),
+      st("psych", d(-9, 10), [sub("u-psy2", d(-8, 13), "approve", undefined, "ثبات هیجانی خوب و رغبت بالا به کار فنی.")]),
+      st("hr", d(-5, 11), [sub("u-hr", d(-3, 10), "approve", undefined, "الزامات همکاری را پذیرفت.")]),
+      st("lead", d(2, 11), [sub("u-shahed")]),
+      st("ceo", d(5, 12), [sub("u-ceo")]),
     ],
   }),
   cand({
@@ -307,7 +315,7 @@ const candidates: Candidate[] = [
     experienceYears: 3, experienceMonths: 2, resumeReceivedAt: d(-33), positionId: "p-fe", decision: "rejected", decisionAt: d(-18, 13), decisionReason: "سطح فنی کمتر از نیاز موقعیت.", createdAt: d(-30, 9),
     announced: true,
     stages: [
-      st("tech", d(-28, 10), [sub("u-pari", d(-26, 15), "reject", 35, "در React و TypeScript ضعف جدی دارد.")]),
+      st("tech", d(-28, 10), [sub("u-nima", d(-26, 15), "reject", 35, "در React و TypeScript ضعف جدی دارد.")]),
       st("hr", d(-24, 11), [sub("u-hr", d(-21, 10), "approve", undefined, "با شرایط دورکاری موافق است.")]),
       st("lead", d(-17, 10), [sub("u-shahed")], true),
       st("ceo", d(-14, 10), [sub("u-ceo")], true),
@@ -338,7 +346,7 @@ const candidates: Candidate[] = [
     id: "c-leila", firstName: "لیلا", lastName: "جعفری", nationalId: "0021459876", phone: "09381234321", email: "leila.jafari@gmail.com", degree: "دکتری", field: "آمار",
     experienceYears: 3, experienceMonths: 9, resumeReceivedAt: d(-6), positionId: "p-ds", decision: "pending", createdAt: d(-4, 10),
     stages: [
-      st("tech", d(1, 14), [sub("u-kaveh")]),
+      st("tech", d(1, 14), [sub("u-nima")]),
       st("hr", d(4, 11), [sub("u-hr")]),
       st("ceo", d(8, 10), [sub("u-ceo")]),
     ],
@@ -347,8 +355,8 @@ const candidates: Candidate[] = [
     id: "c-behnam", firstName: "بهنام", lastName: "اسدی", nationalId: "0019876543", phone: "09107654321", email: "behnam.asadi@gmail.com", degree: "کارشناسی", field: "مهندسی برق",
     experienceYears: 6, experienceMonths: 3, resumeReceivedAt: d(-3), positionId: "p-ops", decision: "pending", createdAt: d(-2, 11),
     stages: [
-      st("hr", d(0, 15), [sub("u-hr"), sub("u-hr2")]),
-      st("tech", d(3, 11), [sub("u-ali")]),
+      st("hr", d(0, 15), [sub("u-hr")]),
+      st("tech", d(3, 11), [sub("u-nima")]),
       st("ceo", d(7, 10), [sub("u-ceo")]),
     ],
   }),
@@ -367,8 +375,17 @@ const candidates: Candidate[] = [
     id: "c-hoda", firstName: "هدی", lastName: "کرمانی", nationalId: "0011223344", phone: "09141112222", email: "hoda.kermani@gmail.com", degree: "کارشناسی", field: "مدیریت منابع انسانی",
     experienceYears: 0, experienceMonths: 10, resumeReceivedAt: d(-70), positionId: "p-rec", decision: "rejected", decisionAt: d(-50, 12), createdAt: d(-68, 9), announced: true,
     stages: [
-      st("hr", d(-66, 10), [sub("u-hr2", d(-65, 12), "reject", undefined, "با ساعت کاری پاره‌وقت سازگار نبود.")]),
+      st("hr", d(-66, 10), [sub("u-hr", d(-65, 12), "reject", undefined, "با ساعت کاری پاره‌وقت سازگار نبود.")]),
       st("ceo", d(-55, 10), [sub("u-ceo", d(-52, 10), "reject", undefined, "")]),
+    ],
+  }),
+  cand({
+    id: "c-ramin", firstName: "رامین", lastName: "فرهادی", nationalId: "0076543219", phone: "09123334455", email: "ramin.farhadi@gmail.com", degree: "کارشناسی ارشد", field: "روان‌شناسی صنعتی",
+    experienceYears: 2, experienceMonths: 0, resumeReceivedAt: d(-4), positionId: "p-rec", decision: "pending", createdAt: d(-1, 10),
+    stages: [
+      st("psych", d(1, 10), [sub("u-psy2")]),
+      st("hr", d(4, 11), [sub("u-hr")]),
+      st("ceo", d(6, 10), [sub("u-ceo")]),
     ],
   }),
 ];
@@ -380,17 +397,13 @@ function seedNotifications(): AppNotification[] {
   });
   return [
     mk("u-sud", "نوبت شماست: مصاحبه فنی با نگار حسینی برای پروداکت دیزاینر.", 60 * 24 * 6, "/candidates/c-negar", "info"),
-    mk("u-sud", "مهلت ثبت نتیجه امروز است: مصاحبه فنی با نگار حسینی.", 49, "/candidates/c-negar", "warning"),
-    mk("u-hr", "مهلت ثبت نتیجه ۳ روز گذشته است: مصاحبه منابع انسانی با کامران نوری.", 120, "/candidates/c-kamran", "danger"),
     mk("u-hr", "نوبت شماست: مصاحبه منابع انسانی با بهنام اسدی برای مهندس DevOps.", 60 * 23, "/candidates/c-behnam", "info"),
-    mk("u-hr", "ارزیابی استقرار رضا احمدی ۲ روز دیگر موعد دارد.", 60 * 5, "/employees/e-reza", "warning", true),
-    mk("u-hr2", "نوبت شماست: مصاحبه منابع انسانی با آرش کیانی. مهلت شما نزدیک است.", 60 * 3, "/candidates/c-arash", "warning"),
+    mk("u-psy2", "نوبت شماست: ارزیابی روان‌شناختی رامین فرهادی برای کارشناس جذب.", 60 * 20, "/candidates/c-ramin", "info"),
     mk("u-ceo", "همه مراحل سارا مرادی ثبت شد. منتظر مصاحبه و تصمیم شماست.", 60 * 20, "/candidates/c-sara", "info"),
-    mk("u-ceo", "حمید یزدانی ۱۵ روز است که ارزیابی عملکرد نشده است.", 60 * 30, "/employees/e-hamid", "danger"),
-    mk("u-ceo", "بهاره سلیمی بیش از ۶ ماه است که ارزیابی نشده است.", 60 * 26, "/employees/e-bahare", "danger", true),
-    mk("u-shahed", "ارزیابی استقرار رضا احمدی ۲ روز دیگر موعد دارد.", 60 * 5, "/employees/e-reza/review", "warning"),
-    mk("u-shahed", "ارزیابی عملکرد حمید یزدانی ۱۵ روز تأخیر دارد.", 60 * 28, "/employees/e-hamid/review", "danger"),
+    mk("u-ceo", "متقاضی جدید ثبت شد: رامین فرهادی برای کارشناس جذب.", 60 * 26, "/candidates/c-ramin", "info", true),
+    mk("u-shahed", "نوبت شماست: مصاحبه سرپرست تیم با آرش کیانی.", 60 * 5, "/candidates/c-arash", "info"),
     mk("u-nima", "مرحله قبل (مصاحبه منابع انسانی) کامران نوری هنوز ثبت نشده است.", 60 * 8, "/candidates/c-kamran", "warning"),
+    mk("u-nima", "نوبت شماست: مصاحبه فنی با لیلا جعفری برای دانشمند داده.", 60 * 30, "/candidates/c-leila", "info"),
     mk("u-elham", "مصاحبه سرپرست تیم با نگار حسینی ۳ روز دیگر است.", 60 * 2, "/candidates/c-negar", "info"),
   ];
 }
@@ -405,34 +418,39 @@ export function createSeed(): DataState {
     positions,
     candidates,
     reminders: [
-      { id: "rm-1", title: "هماهنگی اتاق جلسه برای مصاحبه‌های هفته بعد", date: d(1), time: "۰۹:۳۰", repeat: "weekly", ownerId: "u-hr" },
+      { id: "rm-1", title: "هماهنگی اتاق جلسه برای مصاحبه‌های هفته بعد", date: d(1), repeat: "weekly", ownerId: "u-hr" },
       { id: "rm-2", title: "بازبینی فرم ارزیابی پروداکت دیزاین", date: d(4), repeat: "none", ownerId: "u-sud" },
-      { id: "rm-3", title: "جلسه هفتگی تیم زیرساخت", date: d(2), time: "۱۰:۰۰", repeat: "weekly", ownerId: "u-shahed" },
+      { id: "rm-3", title: "جلسه هفتگی تیم زیرساخت", date: d(2), repeat: "weekly", ownerId: "u-shahed" },
       { id: "rm-4", title: "مرور گزارش زمان جذب ماهانه", date: d(9), repeat: "monthly", ownerId: "u-ceo" },
     ],
     notifications: seedNotifications(),
     hubs: HUBS,
     reminderSettings: {},
-    system: { dueWorkingDays: 5, reviewCycleMonths: 3, unreviewedAlertMonths: 6 },
+    system: { submitWindowDays: 3, reviewCycleMonths: 3, unreviewedAlertMonths: 6 },
   };
 }
 
 // ───── sample sign-in accounts (prototype only) ─────
 export const SAMPLE_PASSWORD = "Arzyab@1405";
-export const TEMP_PASSWORD = "Temp-1405";
 
 export interface SampleAccount {
   userId: string;
   email: string;
   password: string;
-  mustSetPassword?: boolean;
+  /** the role this account demonstrates */
+  role: import("./types").Role;
+  /** short note shown under the name, e.g. the team */
+  note: string;
 }
 
+/** Every switchable account. Evaluator pickers list only these people. */
 export const SAMPLE_ACCOUNTS: SampleAccount[] = [
-  { userId: "u-ceo", email: "ceo@algonet.ir", password: SAMPLE_PASSWORD },
-  { userId: "u-hr", email: "mohebali@algonet.ir", password: SAMPLE_PASSWORD },
-  { userId: "u-sud", email: "sudabeh@algonet.ir", password: SAMPLE_PASSWORD },
-  { userId: "u-shahed", email: "shahed@algonet.ir", password: SAMPLE_PASSWORD },
-  { userId: "u-nima", email: "nima@algonet.ir", password: TEMP_PASSWORD, mustSetPassword: true },
-  { userId: "e-reza", email: "reza@algonet.ir", password: SAMPLE_PASSWORD },
+  { userId: "u-ceo", email: "ceo@algonet.ir", password: SAMPLE_PASSWORD, role: "ceo", note: "همه تیم‌ها" },
+  { userId: "u-hr", email: "mohebali@algonet.ir", password: SAMPLE_PASSWORD, role: "hr", note: "سرمایه انسانی" },
+  { userId: "u-psy2", email: "sharifi@algonet.ir", password: SAMPLE_PASSWORD, role: "psych", note: "سرمایه انسانی" },
+  { userId: "u-nima", email: "nima@algonet.ir", password: SAMPLE_PASSWORD, role: "tech", note: "تیم زیرساخت" },
+  { userId: "u-sud", email: "sudabeh@algonet.ir", password: SAMPLE_PASSWORD, role: "tech", note: "تیم دیزاین" },
+  { userId: "u-shahed", email: "shahed@algonet.ir", password: SAMPLE_PASSWORD, role: "lead", note: "تیم زیرساخت" },
+  { userId: "u-elham", email: "naderi@algonet.ir", password: SAMPLE_PASSWORD, role: "lead", note: "تیم دیزاین" },
 ];
+export const SWITCHABLE_IDS = SAMPLE_ACCOUNTS.map((a) => a.userId);
