@@ -54,7 +54,6 @@ function useNav(): { group: string; items: NavItem[] }[] {
       items: [
         { to: "/", label: "داشبورد", icon: Category, area: "dashboard", end: true },
         { to: "/inbox", label: "کارهای من", icon: TaskSquare, area: "inbox", badge: count },
-        { to: "/history", label: "تاریخچه", icon: Clock, area: "dashboard" },
       ],
     },
     {
@@ -70,6 +69,7 @@ function useNav(): { group: string; items: NavItem[] }[] {
       items: [
         { to: "/teams", label: "تیم‌ها", icon: Hierarchy, area: "teams" },
         { to: "/job-titles", label: "عناوین شغلی", icon: Book1, area: "catalog" },
+        { to: "/history", label: "تاریخچه", icon: Clock, area: "dashboard" },
       ],
     },
   ] as { group: string; items: NavItem[] }[];
@@ -472,8 +472,8 @@ export function AppShell() {
         </div>
       </Sheet>
 
-      <div className="flex min-w-0 flex-1 flex-col bg-card lg:my-2 lg:ms-0 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
-        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-card/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
+      <div className="flex min-w-0 flex-1 flex-col bg-canvas lg:my-2 lg:ms-0 lg:me-2 lg:rounded-2xl lg:border lg:border-border lg:shadow-xs">
+        <header className="sticky top-0 z-40 flex h-16 items-center gap-2 border-b border-border bg-canvas/85 px-4 backdrop-blur-md sm:px-6 lg:rounded-t-2xl">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="باز کردن منو" onClick={() => setMobileOpen(true)}>
             <Icon icon={HambergerMenu} size={20} />
           </Button>

@@ -1,4 +1,4 @@
-import { Add, ArrowLeft2, ArrowRight, Briefcase, SearchNormal1, Trash, TickCircle } from "iconsax-react";
+import { Add, ArrowLeft2, ArrowRight, Briefcase, Element3, RowVertical, SearchNormal1, Trash, TickCircle } from "iconsax-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -149,6 +149,21 @@ export function JobTitlesPage() {
   );
 
   const pg = usePagination(list, "job-titles", `${query}|${team}|${status}`);
+  const [view, setViewState] = useState<"cards" | "table">(() => {
+    try {
+      return localStorage.getItem("arzyab.jobtitles.view") === "table" ? "table" : "cards";
+    } catch {
+      return "cards";
+    }
+  });
+  const setView = (v: "cards" | "table") => {
+    setViewState(v);
+    try {
+      localStorage.setItem("arzyab.jobtitles.view", v);
+    } catch {
+      /* per-viewer convenience only */
+    }
+  };
   return (
     <div>
       <PageHeader
@@ -190,7 +205,70 @@ export function JobTitlesPage() {
             { value: "inactive", label: "غیرفعال" },
           ]}
         />
+        <Segmented
+          size="sm"
+          className="w-auto"
+          aria-label="نوع نمایش"
+          value={view}
+          onChange={setView}
+          options={[
+            { value: "cards", label: "کارت", icon: <Icon icon={Element3} size={15} /> },
+            { value: "table", label: "فهرست", icon: <Icon icon={RowVertical} size={15} /> },
+          ]}
+        />
       </div>
+      {view === "cards" && list.length > 0 ? (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {pg.items.map((j, i) => {
+              const u = usageOf(data, j.id);
+              const open = u.positions.filter((p) => p.open).length;
+              const teams = j.teamIds.map((t) => data.teams.find((x) => x.id === t)).filter(Boolean) as typeof data.teams;
+              return (
+                <motion.div key={j.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 9) * 0.03 }}>
+                  <Card className={cn("group relative flex h-full flex-col transition-[box-shadow,border-color]", canEdit && "hover:border-border-strong hover:shadow-md", !j.active && "bg-muted/30")}>
+                    <div className="flex items-start gap-3 p-5 pb-4">
+                      <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-xl", j.active ? "bg-brand-soft text-brand" : "bg-muted text-muted-foreground")}>
+                        <Icon icon={Briefcase} size={19} variant="Bulk" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <h2 className={cn("text-[15.5px] font-bold leading-7", !j.active && "text-muted-foreground")}>
+                          {canEdit ? (
+                            <Link to={`/job-titles/${j.id}`} className="after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none group-hover:text-brand">
+                              {j.title}
+                            </Link>
+                          ) : (
+                            j.title
+                          )}
+                        </h2>
+                        <span className="ltr inline-block rounded-md bg-muted px-1.5 font-mono text-[11.5px] leading-5 text-muted-foreground">{j.code}</span>
+                      </div>
+                      <Badge tone={j.active ? "success" : "neutral"}>{j.active ? "فعال" : "غیرفعال"}</Badge>
+                    </div>
+                    {j.description ? <p className="line-clamp-2 px-5 pb-4 text-[13px] leading-6 text-muted-foreground">{j.description}</p> : <span className="pb-1" />}
+                    <div className="mt-auto flex items-center gap-2 border-t border-border px-5 py-3 text-[12.5px] text-muted-foreground">
+                      <span className="flex -space-x-1.5 space-x-reverse">
+                        {teams.map((t) => (
+                          <TeamMark key={t.id} team={t} size={22} className="ring-2 ring-card" />
+                        ))}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">{teams.map((t) => t.name).join("، ") || "بدون تیم"}</span>
+                      <span className="shrink-0">
+                        <b className="font-bold text-foreground tabular-nums">{faNum(open)}</b> موقعیت باز
+                      </span>
+                    </div>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+          {list.length > 10 && (
+            <Card className="mt-4 overflow-hidden">
+              <TablePagination p={pg} unit="عنوان" className="border-t-0" />
+            </Card>
+          )}
+        </>
+      ) : (
       <Card className="overflow-hidden">
         {list.length === 0 ? (
           <EmptyState icon={<Icon icon={Briefcase} size={26} variant="Bulk" />} title="عنوانی پیدا نشد" description={query ? "عبارت دیگری را جستجو کنید یا فیلتر تیم را بردارید." : undefined} />
@@ -256,6 +334,7 @@ export function JobTitlesPage() {
         )}
         <TablePagination p={pg} unit="عنوان" />
       </Card>
+      )}
       {adding && <AddJobTitleDialog onClose={() => setAdding(false)} />}
     </div>
   );

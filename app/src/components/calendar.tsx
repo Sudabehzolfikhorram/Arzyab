@@ -32,7 +32,7 @@ export interface CalEvent {
 }
 
 export const EVENT_KIND_LABEL: Record<CalEventKind, string> = { interview: "مصاحبه", due: "مهلت ثبت نتیجه", reminder: "یادآوری" };
-export const KIND_COLOR: Record<CalEventKind, string> = { interview: "var(--brand)", due: "var(--secondary)", reminder: "var(--muted-foreground)" };
+export const KIND_COLOR: Record<CalEventKind, string> = { interview: "var(--brand)", due: "var(--warning)", reminder: "var(--muted-foreground)" };
 const WEEKDAYS = ["شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
 const KIND_ORDER: Record<CalEventKind, number> = { interview: 0, due: 1, reminder: 2 };
 
@@ -60,7 +60,7 @@ export function useCalendarEvents(): CalEvent[] {
           kind: "interview",
           title: name,
           sub: STAGE_LABEL[s.type],
-          color: KIND_COLOR.interview,
+          color: STAGE_COLOR[s.type],
           href: mine && !done ? `/candidates/${c.id}/stage/${s.id}` : `/candidates/${c.id}`,
           person: name,
           stage: s.type,
@@ -68,7 +68,7 @@ export function useCalendarEvents(): CalEvent[] {
           done,
         });
         const due = !done && mine ? stageDueAt(c, i, data.system.submitWindowDays) : undefined;
-        if (due) list.push({ id: `due-${s.id}`, day: dayOf(due), kind: "due", title: name, sub: `مهلت ثبت ${STAGE_SHORT[s.type]}`, color: KIND_COLOR.due, href: `/candidates/${c.id}/stage/${s.id}`, person: name, stage: s.type, mine });
+        if (due) list.push({ id: `due-${s.id}`, day: dayOf(due), kind: "due", title: name, sub: `مهلت ثبت ${STAGE_SHORT[s.type]}`, color: "var(--destructive-text)", href: `/candidates/${c.id}/stage/${s.id}`, person: name, stage: s.type, mine });
       });
     }
     data.reminders
@@ -109,7 +109,7 @@ function shiftMonth(t: number, n: number) {
 
 // ───── event chip (Google-style soft fill) ─────
 export function EventChip({ e, compact }: { e: CalEvent; compact?: boolean }) {
-  const tint = KIND_COLOR[e.kind];
+  const tint = e.color;
   return (
     <Tooltip content={`${e.kind === "interview" ? STAGE_LABEL[e.stage!] : e.sub} · ${e.title}${e.done ? " · ثبت‌شده" : ""}`}>
       <Link
@@ -248,7 +248,7 @@ function MonthView({ anchor, events, onOpenDay }: { anchor: number; events: CalE
               {ev.length > 0 && (
                 <span className="flex gap-0.5 px-1 sm:hidden">
                   {ev.slice(0, 3).map((e) => (
-                    <span key={e.id} className="size-1.5 rounded-full" style={{ background: KIND_COLOR[e.kind] }} />
+                    <span key={e.id} className="size-1.5 rounded-full" style={{ background: e.color }} />
                   ))}
                 </span>
               )}
@@ -288,7 +288,7 @@ function DayView({ anchor, events, onAddReminder }: { anchor: number; events: Ca
             {e.kind === "interview" && e.person ? (
               <Avatar name={e.person} size={40} />
             ) : (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full" style={{ color: KIND_COLOR[e.kind], background: `color-mix(in oklab, ${KIND_COLOR[e.kind]} 12%, var(--card))` }}>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full" style={{ color: e.color, background: `color-mix(in oklab, ${e.color} 12%, var(--card))` }}>
                 <Icon icon={e.kind === "due" ? Timer1 : Notification1} size={18} />
               </span>
             )}
@@ -302,7 +302,7 @@ function DayView({ anchor, events, onAddReminder }: { anchor: number; events: Ca
             </span>
             <span
               className="shrink-0 rounded-full px-2 text-[11.5px] font-medium leading-6"
-              style={{ background: `color-mix(in oklab, ${KIND_COLOR[e.kind]} 12%, var(--card))`, color: `color-mix(in oklab, ${KIND_COLOR[e.kind]} 80%, var(--foreground))` }}
+              style={{ background: `color-mix(in oklab, ${e.color} 12%, var(--card))`, color: `color-mix(in oklab, ${e.color} 80%, var(--foreground))` }}
             >
               {e.done ? "ثبت‌شده" : EVENT_KIND_LABEL[e.kind]}
             </span>

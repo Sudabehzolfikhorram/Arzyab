@@ -16,7 +16,7 @@ import { faDate, faNum } from "@/lib/fa";
 import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
-import { hasToolLogo, ToolLogo } from "@/components/tool-logo";
+import { ToolLogo } from "@/components/tool-logo";
 
 
 function useFormUsage() {
@@ -167,20 +167,6 @@ export function FormsPage() {
                     </p>
                   </div>
                   {f.status === "draft" && <Badge tone="warning">پیش‌نویس</Badge>}
-                </div>
-                <div className="px-5 pb-5">
-                  <p className="mb-2 text-[11.5px] font-medium text-muted-foreground">چه چیزی سنجیده می‌شود</p>
-                  <ul className="flex flex-wrap gap-1.5">
-                    {f.criteria.slice(0, 5).map((cr) => (
-                      <li key={cr.id} className="inline-flex h-7 max-w-full items-center gap-1.5 rounded-lg border border-border bg-card ps-1 pe-2.5 text-[12px] font-medium">
-                        <ToolLogo name={cr.title} size={14} className="border-0" />
-                        {!hasToolLogo(cr.title) && <span className="ms-1.5 size-1.5 shrink-0 rounded-full bg-brand/60" />}
-                        <span className="truncate">{cr.title}</span>
-                      </li>
-                    ))}
-                    {f.criteria.length > 5 && <li className="inline-flex h-7 items-center rounded-lg bg-muted px-2.5 text-[12px] font-medium text-muted-foreground">+{faNum(f.criteria.length - 5)}</li>}
-                    {!f.criteria.length && <li className="text-[12.5px] text-muted-foreground">هنوز معیاری ندارد.</li>}
-                  </ul>
                 </div>
                 <div className="mt-auto flex items-center gap-4 border-t border-border px-5 py-3 text-[12px] text-muted-foreground">
                   <span>

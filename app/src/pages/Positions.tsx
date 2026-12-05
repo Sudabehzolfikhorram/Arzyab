@@ -1,4 +1,4 @@
-import { Add, ArrowLeft, Briefcase, Edit2, Element3, Location, DocumentText, RowVertical, SearchNormal1 } from "iconsax-react";
+import { Add, ArrowLeft, Briefcase, Edit2, Element3,   RowVertical, SearchNormal1 } from "iconsax-react";
 import { motion } from "motion/react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Segmented, Switch } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
 import { TablePagination, usePagination } from "@/components/ui/pagination";
-import { Dialog, DialogClose, Select, Tooltip } from "@/components/ui/overlays";
+import { Dialog, DialogClose, Select} from "@/components/ui/overlays";
 import { Badge, Button, Card, EmptyState, Field, Input, PageHeader, Textarea } from "@/components/ui/primitives";
 import { TeamMark } from "@/components/team-visual";
 import { can} from "@/data/logic";
@@ -33,7 +33,7 @@ function usePositionStats(p: Position) {
 }
 
 export function PositionsPage() {
-  const { data, actions } = useStore();
+  const { data } = useStore();
   const me = useMe();
   const navigate = useNavigate();
   const canEdit = can(me, "positionsEdit");
@@ -68,10 +68,6 @@ export function PositionsPage() {
   const openCount = data.positions.filter((p) => p.open).length;
   const activeCands = data.candidates.filter((c) => c.decision === "pending").length;
   const pg = usePagination(list, "positions", `${query}|${status}|${teamId}|${level}`);
-  const toggle = (p: Position, v: boolean) => {
-    actions.savePosition({ ...p, open: v });
-    toast.success(v ? "موقعیت باز شد." : "موقعیت بسته شد. متقاضیان فعلی ادامه می‌دهند.");
-  };
   const filtered = !!(query || teamId !== "all" || level !== "all" || status !== "open");
 
   return (
@@ -180,7 +176,7 @@ export function PositionsPage() {
         <>
           <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {pg.items.map((p, i) => (
-              <PositionCard key={p.id} p={p} i={i} canEdit={canEdit} onEdit={() => setEditing(p)} onToggle={(v) => toggle(p, v)} />
+              <PositionCard key={p.id} p={p} i={i} canEdit={canEdit} onEdit={() => setEditing(p)} />
             ))}
           </div>
           {list.length > 10 && (
@@ -242,7 +238,7 @@ function PositionRow({ p, canEdit, onOpen, onEdit }: { p: Position; canEdit: boo
   );
 }
 
-function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: number; canEdit: boolean; onEdit: () => void; onToggle: (v: boolean) => void }) {
+function PositionCard({ p, i, canEdit, onEdit }: { p: Position; i: number; canEdit: boolean; onEdit: () => void }) {
   const st = usePositionStats(p);
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 9) * 0.035, duration: 0.3 }}>
@@ -260,39 +256,13 @@ function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: num
             </p>
           </div>
           <div className="relative z-10 flex shrink-0 items-center gap-1">
-            {canEdit ? (
-              <Tooltip content={p.open ? "بستن موقعیت" : "باز کردن موقعیت"}>
-                <span className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
-                  {p.open ? "باز" : "بسته"}
-                  <Switch checked={p.open} aria-label="موقعیت باز است" onCheckedChange={onToggle} />
-                </span>
-              </Tooltip>
-            ) : (
-              <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
-            )}
-            {canEdit && (
-              <Button variant="ghost" size="icon-sm" aria-label="ویرایش موقعیت" onClick={onEdit}>
-                <Icon icon={Edit2} size={16} />
-              </Button>
-            )}
+            <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 text-[12.5px] text-foreground-alt">
-          <span className="inline-flex items-center gap-1.5">
-            <Icon icon={Briefcase} size={15} className="text-muted-foreground" />
-            {COLLAB[p.collab]}
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <Icon icon={Location} size={15} className="text-muted-foreground" />
-            {p.hub}
-          </span>
-          {st.form && (
-            <span className="inline-flex min-w-0 items-center gap-1.5">
-              <Icon icon={DocumentText} size={15} className="shrink-0 text-muted-foreground" />
-              <span className="truncate">{st.form.title}</span>
-            </span>
-          )}
-        </div>
+        <p className="truncate px-5 text-[12.5px] text-foreground-alt">
+          {COLLAB[p.collab]} · {p.hub}
+          {st.form ? ` · ${st.form.title}` : ""}
+        </p>
         <dl className="mx-5 mt-4 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
           {[
             ["در جریان", st.pending],
@@ -306,8 +276,16 @@ function PositionCard({ p, i, canEdit, onEdit, onToggle }: { p: Position; i: num
           ))}
         </dl>
         <div className="mt-auto flex items-center justify-between gap-3 border-t border-border px-5 py-3 text-[13px]">
-          <span className="text-muted-foreground">{st.total ? "مشاهده متقاضیان این موقعیت" : "هنوز متقاضی‌ای ندارد"}</span>
-          <Icon icon={ArrowLeft} size={16} className="text-brand transition-transform group-hover:-translate-x-0.5" />
+          <span className="flex items-center gap-1.5 text-muted-foreground">
+            {st.total ? "مشاهده متقاضیان" : "هنوز متقاضی‌ای ندارد"}
+            <Icon icon={ArrowLeft} size={15} className="text-brand transition-transform group-hover:-translate-x-0.5" />
+          </span>
+          {canEdit && (
+            <Button variant="ghost" size="sm" className="relative z-10 -me-2" onClick={onEdit}>
+              <Icon icon={Edit2} size={15} />
+              ویرایش
+            </Button>
+          )}
         </div>
       </Card>
     </motion.div>
@@ -386,6 +364,15 @@ function PositionDialog({ position, onClose }: { position: Position | null; onCl
             <Textarea id="pos-desc" rows={2} value={p.description} onChange={(e) => set({ description: e.target.value })} />
           </Field>
         </Step>
+        {position && (
+          <li className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
+            <span>
+              <span className="block text-[14px] font-medium">موقعیت باز است</span>
+              <span className="block text-[12.5px] text-muted-foreground">با بستن موقعیت، متقاضی تازه ثبت نمی‌شود و متقاضیان فعلی ادامه می‌دهند.</span>
+            </span>
+            <Switch checked={p.open} aria-label="موقعیت باز است" onCheckedChange={(v) => set({ open: v })} />
+          </li>
+        )}
       </ol>
     </Dialog>
   );

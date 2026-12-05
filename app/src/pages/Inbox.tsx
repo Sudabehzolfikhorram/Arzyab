@@ -47,8 +47,7 @@ export function InboxPage() {
           </Button>
         }
       />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Calendar events={events} defaultView="week" onAddReminder={(day) => setReminder({ open: true, day })} />
+      <div className="grid items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
         <Card className="overflow-hidden xl:sticky xl:top-20">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3.5">
             <div>
@@ -72,6 +71,7 @@ export function InboxPage() {
           </div>
           <TaskList tasks={tasks.filter((t) => filter === "all" || t.kind === filter)} />
         </Card>
+        <Calendar events={events} defaultView="week" onAddReminder={(day) => setReminder({ open: true, day })} />
       </div>
       <ReminderDialog open={reminder.open} onOpenChange={(v) => setReminder((r) => ({ ...r, open: v }))} initialDate={reminder.day} />
     </div>
