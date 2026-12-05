@@ -1,20 +1,21 @@
-import { ArrowDown2, ArrowRight, Call, CloseCircle, DocumentDownload, DocumentText, Edit, Link21, More, Sms, TickCircle, Trash, Danger, Judge, Timer1, Profile, Briefcase, Activity } from "iconsax-react";
-import { AnimatePresence, motion } from "motion/react";
+import { Add,  ArrowRight, Call, CloseCircle, DocumentDownload, DocumentText, Edit, Link21, More, Sms, TickCircle, Trash, Danger, Judge, Timer1, Profile, Briefcase, Activity } from "iconsax-react";
+import {  motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import { CandidateStatusBadge, StageChip, StageStatusBadge } from "@/components/domain";
 import { OutcomeDialog, type Outcome } from "@/components/outcome";
-import { SubmissionDetails, SubmissionRow, type FormData } from "@/components/stage-data";
-import { Switch } from "@/components/ui/controls";
+import {  SubmissionRow} from "@/components/stage-data";
+import { DatePicker, PeoplePicker } from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
-import { ConfirmDialog, Dialog, DialogClose, Menu, MenuContent, MenuItem, MenuTrigger, Tooltip } from "@/components/ui/overlays";
+import { ConfirmDialog, Dialog, DialogClose, Menu, MenuContent, MenuItem, MenuTrigger, Select, Tooltip } from "@/components/ui/overlays";
 import { Avatar, Button, Card, CardHeader, Field, Input, PageHeader, Stat, Textarea } from "@/components/ui/primitives";
 import { can, candidateName, isStageSubmitted, processDays, rejectedStages, stageDueAt, stageOpenedAt, stageProgress, stageStatus, stageSubmittedAt, currentStageIndex, visibleCandidates } from "@/data/logic";
-import { COLLAB, STAGE_COLOR, STAGE_LABEL, STAGE_SHORT, VERDICT_LABEL, levelFa } from "@/data/meta";
-import type { Candidate } from "@/data/types";
-import { DAY, daysBetween, dueLabel, faDate, faDayMonth, faNum } from "@/lib/fa";
-import { useMe, useStore } from "@/lib/store";
+import { COLLAB, MULTI_ASSIGNEE, STAGE_COLOR, STAGE_LABEL, STAGE_ROLE, STAGE_SHORT, VERDICT_LABEL, levelFa } from "@/data/meta";
+import { SWITCHABLE_IDS } from "@/data/seed";
+import type { Candidate, Stage, StageType } from "@/data/types";
+import { DAY, daysBetween, dueLabel, faDate, faDayMonth, faNum, startOfToday } from "@/lib/fa";
+import { newId, useMe, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { NotFoundInline } from "./System";
 
@@ -37,12 +38,12 @@ function Section({ id, title, description, action, children }: { id?: string; ti
 
 export function CandidateDetailPage() {
   const { id } = useParams();
-  const { data, actions } = useStore();
+  const { data } = useStore();
   const me = useMe();
   const navigate = useNavigate();
   const location = useLocation();
   const [deleting, setDeleting] = useState(false);
-  const [deciding, setDeciding] = useState(false);
+  const [deciding, setDeciding] = useState<boolean | "accepted" | "rejected">(false);
   const c = data.candidates.find((x) => x.id === id);
   const visible = c && visibleCandidates(data, me).some((x) => x.id === c.id);
 
@@ -83,19 +84,6 @@ export function CandidateDetailPage() {
         }
         actions={
           <>
-            {decided && (can(me, "candidateCreate") || isCeo) && (
-              <label className="flex h-10 items-center gap-2.5 rounded-lg border border-border bg-card px-3 text-[13.5px] shadow-2xs">
-                <Switch
-                  checked={!!c.announced}
-                  onCheckedChange={(v) => {
-                    actions.setAnnounced(c.id, v);
-                    toast.success(v ? "ثبت شد که نتیجه به متقاضی اعلام شده است." : "علامت اعلام نتیجه برداشته شد.");
-                  }}
-                  aria-label="نتیجه به متقاضی اعلام شد"
-                />
-                نتیجه اعلام شد
-              </label>
-            )}
             {can(me, "candidateDelete") && (
               <Menu>
                 <MenuTrigger asChild>
@@ -130,10 +118,22 @@ export function CandidateDetailPage() {
             <p className="text-[22px] font-bold leading-9">
               {faNum(prog.done)} <span className="text-[14px] font-medium text-muted-foreground">از {faNum(prog.total)}</span>
             </p>
-            <div className="mt-1 flex gap-1">
-              {c.stages.map((s) => (
-                <span key={s.id} className={cn("h-1.5 flex-1 rounded-full", s.cancelled && "opacity-25")} style={{ background: isStageSubmitted(s) ? "var(--brand)" : "var(--muted)" }} />
-              ))}
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {c.stages.map((s) => {
+                const done = isStageSubmitted(s);
+                const rej = done && s.submissions.some((x) => x.verdict === "reject");
+                return (
+                  <Tooltip key={s.id} content={`${STAGE_LABEL[s.type]}: ${s.cancelled ? "لغو شد" : done ? (rej ? "ثبت‌شده با نتیجه رد" : "ثبت‌شده") : "ثبت نشده"}`}>
+                    <span
+                      className={cn("inline-flex h-6 items-center gap-1 rounded-full px-2 text-[11.5px] font-medium", s.cancelled && "line-through opacity-50", !done && "bg-muted text-muted-foreground")}
+                      style={done ? { background: `color-mix(in oklab, ${STAGE_COLOR[s.type]} 14%, var(--card))`, color: `color-mix(in oklab, ${STAGE_COLOR[s.type]} 85%, var(--foreground))` } : undefined}
+                    >
+                      {done && <Icon icon={rej ? CloseCircle : TickCircle} size={12} variant="Bold" />}
+                      {STAGE_SHORT[s.type]}
+                    </span>
+                  </Tooltip>
+                );
+              })}
             </div>
           </Card>
           <Card className="p-4">
@@ -180,8 +180,8 @@ export function CandidateDetailPage() {
 
         <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-6">
           <div className="min-w-0 space-y-8">
-            <Section id="stages" title="مراحل مصاحبه" description={isCeo ? "نتیجه هر ارزیاب با جزئیات کامل. برای دیدن فرم، «بررسی فرم» را بزنید." : "خلاصه نتیجه هر مرحله."}>
-              <StagesList c={c} />
+            <Section id="stages" title="مراحل مصاحبه" description="یک سطر برای هر مصاحبه‌کننده. برای پاسخ کامل فرم، «جزئیات» را بزنید.">
+              <StagesList c={c} onDecide={(d) => setDeciding(d)} />
             </Section>
             <Timeline c={c} />
           </div>
@@ -192,7 +192,7 @@ export function CandidateDetailPage() {
         </div>
       </div>
 
-      {isCeo && <DecisionDialog c={c} open={deciding} onOpenChange={setDeciding} />}
+      {isCeo && <DecisionDialog c={c} open={!!deciding} preset={typeof deciding === "string" ? deciding : undefined} onOpenChange={setDeciding} />}
       <DeleteDialog c={c} open={deleting} onOpenChange={setDeleting} />
     </div>
   );
@@ -230,95 +230,208 @@ function NowCard({ c }: { c: Candidate }) {
 }
 
 // ───── stages ─────
-function StagesList({ c }: { c: Candidate }) {
-  const { data } = useStore();
+function StagesList({ c, onDecide }: { c: Candidate; onDecide: (d: "accepted" | "rejected") => void }) {
+  const { data, actions } = useStore();
   const me = useMe();
   const isCeo = me.roles.includes("ceo");
   // the CEO and team leads read every evaluator's full answers
   const seesAll = isCeo || me.roles.includes("lead");
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // HR and the CEO shape the path: edit, remove or add stages that have no result yet
+  const canShape = can(me, "candidateCreate") && c.decision === "pending";
+  const [editing, setEditing] = useState<Stage | null | "new">(null);
+  const [removing, setRemoving] = useState<Stage | null>(null);
   return (
-    <ol className="space-y-3">
-      {c.stages.map((s, i) => {
-        const st = stageStatus(c, i);
-        const due = stageDueAt(c, i, data.system.submitWindowDays);
-        const mine = s.submissions.find((x) => x.userId === me.id);
-        const canSubmit = mine && !mine.submittedAt && (st === "ready" || st === "late") && c.decision === "pending";
-        return (
-          <motion.li key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-            <Card className={cn("overflow-hidden", st === "cancelled" && "opacity-60", st === "late" && "border-destructive/40")}>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-5 py-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex size-7 items-center justify-center rounded-full text-[12.5px] font-bold" style={{ background: `color-mix(in oklab, ${STAGE_COLOR[s.type]} 14%, var(--card))`, color: STAGE_COLOR[s.type] }}>
-                    {faNum(i + 1)}
-                  </span>
-                  <h3 className="text-[14.5px] font-bold">{STAGE_LABEL[s.type]}</h3>
-                  <span className="text-[12.5px] text-muted-foreground">
-                    · مصاحبه {faDayMonth(s.interviewDate)}
-                    {due && (st === "ready" || st === "late") && <> · مهلت ثبت {faDayMonth(due)}</>}
-                  </span>
+    <>
+      <ol className="space-y-3">
+        {c.stages.map((s, i) => {
+          const st = stageStatus(c, i);
+          const due = stageDueAt(c, i, data.system.submitWindowDays);
+          const mine = s.submissions.find((x) => x.userId === me.id);
+          const canSubmit = mine && !mine.submittedAt && (st === "ready" || st === "late") && c.decision === "pending";
+          const untouched = !s.submissions.some((x) => x.submittedAt);
+          const shapeable = canShape && untouched && !s.cancelled;
+          const ceoActs = isCeo && c.decision === "pending";
+          return (
+            <motion.li key={s.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
+              <Card className={cn("overflow-hidden", st === "cancelled" && "opacity-60", st === "late" && "border-destructive/40")}>
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/30 px-5 py-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex size-7 items-center justify-center rounded-full text-[12.5px] font-bold" style={{ background: `color-mix(in oklab, ${STAGE_COLOR[s.type]} 14%, var(--card))`, color: STAGE_COLOR[s.type] }}>
+                      {faNum(i + 1)}
+                    </span>
+                    <h3 className="text-[14.5px] font-bold">{STAGE_LABEL[s.type]}</h3>
+                    <span className="text-[12.5px] text-muted-foreground">
+                      · مصاحبه {faDayMonth(s.interviewDate)}
+                      {due && (st === "ready" || st === "late") && <> · مهلت ثبت {faDayMonth(due)}</>}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <StageStatusBadge status={st} />
+                    {(shapeable || ceoActs) && (
+                      <Menu>
+                        <MenuTrigger asChild>
+                          <Button variant="ghost" size="icon-sm" aria-label={`گزینه‌های ${STAGE_LABEL[s.type]}`}>
+                            <Icon icon={More} size={17} />
+                          </Button>
+                        </MenuTrigger>
+                        <MenuContent align="end">
+                          {shapeable && (
+                            <MenuItem icon={<Icon icon={Edit} size={16} />} onSelect={() => setEditing(s)}>
+                              ویرایش مرحله
+                            </MenuItem>
+                          )}
+                          {ceoActs && (
+                            <MenuItem icon={<Icon icon={TickCircle} size={16} />} onSelect={() => onDecide("accepted")}>
+                              تأیید نهایی متقاضی
+                            </MenuItem>
+                          )}
+                          {ceoActs && (
+                            <MenuItem icon={<Icon icon={CloseCircle} size={16} />} onSelect={() => onDecide("rejected")}>
+                              بستن مصاحبه و رد متقاضی
+                            </MenuItem>
+                          )}
+                          {shapeable && c.stages.length > 1 && (
+                            <MenuItem icon={<Icon icon={Trash} size={16} />} tone="danger" onSelect={() => setRemoving(s)}>
+                              حذف مرحله
+                            </MenuItem>
+                          )}
+                        </MenuContent>
+                      </Menu>
+                    )}
+                  </div>
                 </div>
-                <StageStatusBadge status={st} />
-              </div>
-              <div className="divide-y divide-border">
-                {st === "waiting" && <p className="px-5 py-3 text-[13px] text-muted-foreground">این مرحله بعد از ثبت کامل «{STAGE_LABEL[c.stages[i - 1]?.type ?? s.type]}» باز می‌شود.</p>}
-                {st === "cancelled" && <p className="px-5 py-3 text-[13px] text-muted-foreground">با تصمیم نهایی «رد»، این مرحله لغو شد.</p>}
-                {s.submissions.map((x) => {
-                  const key = `${s.id}-${x.userId}`;
-                  const canOpen = seesAll || x.userId === me.id;
-                  const hasDetails = !!x.data && Object.values(x.data).some((v) => v != null && v !== "" && !(Array.isArray(v) && !v.some(Boolean)));
-                  return (
+                <div className="divide-y divide-border">
+                  {st === "waiting" && <p className="px-5 py-3 text-[13px] text-muted-foreground">این مرحله بعد از ثبت کامل «{STAGE_LABEL[c.stages[i - 1]?.type ?? s.type]}» باز می‌شود.</p>}
+                  {st === "cancelled" && <p className="px-5 py-3 text-[13px] text-muted-foreground">با تصمیم نهایی «رد»، این مرحله لغو شد.</p>}
+                  {s.submissions.map((x) => (
                     <div key={x.userId} className="px-5 py-4">
-                      <SubmissionRow c={c} type={s.type} stageId={s.id} sub={x} canOpen={canOpen}>
-                        {seesAll && x.submittedAt && hasDetails && (
-                          <>
-                            <button
-                              type="button"
-                              aria-expanded={!!open[key]}
-                              onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
-                              className="mt-2 inline-flex items-center gap-1 text-[12.5px] font-medium text-brand hover:underline"
-                            >
-                              {open[key] ? "بستن جزئیات" : "نمایش جزئیات همین‌جا"}
-                              <Icon icon={ArrowDown2} size={14} className={cn("transition-transform", open[key] && "rotate-180")} />
-                            </button>
-                            <AnimatePresence initial={false}>
-                              {open[key] && (
-                                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
-                                  <div className="mt-3 rounded-xl border border-border p-3.5">
-                                    <SubmissionDetails c={c} type={s.type} d={(x.data ?? {}) as FormData} />
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </>
-                        )}
-                      </SubmissionRow>
+                      <SubmissionRow c={c} type={s.type} stageId={s.id} sub={x} canOpen={seesAll || x.userId === me.id} />
                     </div>
-                  );
-                })}
-              </div>
-              {canSubmit && (
-                <div className="flex items-center justify-between gap-3 border-t border-border bg-brand-soft/40 px-5 py-3">
-                  <p className={cn("text-[13px]", st === "late" ? "font-medium text-destructive-text" : "text-foreground-alt")}>{st === "late" && due ? `${dueLabel(due).text} در ثبت نتیجه` : "نتیجه این مرحله با شماست."}</p>
-                  <Button asChild variant={st === "late" ? "destructive" : "primary"}>
-                    <Link to={`/candidates/${c.id}/stage/${s.id}`}>
-                      <Icon icon={Edit} size={18} />
-                      {mine?.draftSavedAt ? "ادامه ثبت نتیجه" : "ثبت نتیجه"}
-                    </Link>
-                  </Button>
+                  ))}
                 </div>
-              )}
-            </Card>
-          </motion.li>
-        );
-      })}
-      {!seesAll && <p className="px-1 text-[12.5px] text-muted-foreground">فرم کامل ارزیاب‌های دیگر فقط برای مدیرعامل و سرپرست تیم نمایش داده می‌شود.</p>}
-    </ol>
+                {canSubmit && (
+                  <div className="flex items-center justify-between gap-3 border-t border-border bg-brand-soft/40 px-5 py-3">
+                    <p className={cn("text-[13px]", st === "late" ? "font-medium text-destructive-text" : "text-foreground-alt")}>{st === "late" && due ? `${dueLabel(due).text} در ثبت نتیجه` : "نتیجه این مرحله با شماست."}</p>
+                    <Button asChild variant={st === "late" ? "destructive" : "primary"}>
+                      <Link to={`/candidates/${c.id}/stage/${s.id}`}>
+                        <Icon icon={Edit} size={18} />
+                        {mine?.draftSavedAt ? "ادامه ثبت نتیجه" : "ثبت نتیجه"}
+                      </Link>
+                    </Button>
+                  </div>
+                )}
+              </Card>
+            </motion.li>
+          );
+        })}
+        {canShape && (
+          <li>
+            <button
+              type="button"
+              onClick={() => setEditing("new")}
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-border-strong py-3.5 text-[13.5px] font-medium text-foreground-alt transition-colors hover:border-brand hover:bg-brand-soft/30 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+            >
+              <Icon icon={Add} size={18} />
+              افزودن مرحله
+            </button>
+          </li>
+        )}
+        {!seesAll && <p className="px-1 text-[12.5px] text-muted-foreground">فرم کامل ارزیاب‌های دیگر فقط برای مدیرعامل و سرپرست تیم نمایش داده می‌شود.</p>}
+      </ol>
+      {editing && <StageEditDialog c={c} stage={editing === "new" ? null : editing} onClose={() => setEditing(null)} />}
+      <ConfirmDialog
+        open={!!removing}
+        onOpenChange={(v) => !v && setRemoving(null)}
+        tone="danger"
+        icon={<Icon icon={Trash} size={20} variant="Bulk" />}
+        title={removing ? `${STAGE_LABEL[removing.type]} حذف شود؟` : ""}
+        description="ارزیاب‌های این مرحله دیگر آن را نمی‌بینند. اگر مرحله بعدی منتظر این مرحله بود، باز می‌شود."
+        confirmLabel="حذف مرحله"
+        onConfirm={() => {
+          if (removing) actions.removeStage(c.id, removing.id);
+          toast.success("مرحله حذف شد.");
+          setRemoving(null);
+        }}
+      />
+    </>
+  );
+}
+
+/** Edit an unsubmitted stage, or add a new one at the end of the path. */
+function StageEditDialog({ c, stage, onClose }: { c: Candidate; stage: Stage | null; onClose: () => void }) {
+  const { data, actions } = useStore();
+  const taken = c.stages.map((s) => s.type);
+  const free = (["hr", "psych", "tech", "lead", "ceo"] as StageType[]).filter((t) => !taken.includes(t));
+  const [type, setType] = useState<StageType | undefined>(stage?.type ?? free[0]);
+  const [date, setDate] = useState<number | undefined>(stage?.interviewDate ?? startOfToday().getTime() + DAY);
+  const [people, setPeople] = useState<string[]>(stage?.submissions.map((x) => x.userId) ?? []);
+  const [err, setErr] = useState<{ type?: string; date?: string; people?: string }>({});
+  const pool = type
+    ? data.employees.filter((e) => SWITCHABLE_IDS.includes(e.id) && e.roles.includes(STAGE_ROLE[type])).map((e) => ({ id: e.id, name: e.name, hint: data.teams.find((x) => e.teamIds.includes(x.id))?.name }))
+    : [];
+  const save = () => {
+    const e = { type: type ? undefined : "نوع مرحله را انتخاب کنید.", date: date ? undefined : "تاریخ مصاحبه را انتخاب کنید.", people: people.length ? undefined : "دست‌کم یک ارزیاب انتخاب کنید." };
+    setErr(e);
+    if (e.type || e.date || e.people) return;
+    const d = new Date(date!);
+    d.setHours(10, 0, 0, 0);
+    if (stage) {
+      actions.updateStage(c.id, stage.id, { interviewDate: d.getTime(), evaluatorIds: people });
+      toast.success("مرحله به‌روز شد.");
+    } else {
+      actions.addStage(c.id, { id: newId("s"), type: type!, interviewDate: d.getTime(), submissions: people.map((userId) => ({ userId })) });
+      toast.success(`${STAGE_LABEL[type!]} به مسیر اضافه شد.`);
+    }
+    onClose();
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(v) => !v && onClose()}
+      title={stage ? `ویرایش ${STAGE_LABEL[stage.type]}` : "افزودن مرحله"}
+      description={stage ? "تاریخ مصاحبه و ارزیاب‌های این مرحله را تغییر دهید." : "مرحله تازه به انتهای مسیر مصاحبه اضافه می‌شود."}
+      icon={<Icon icon={stage ? Edit : Add} size={20} />}
+      footer={
+        <>
+          <Button variant="primary" onClick={save} disabled={!stage && !free.length}>
+            {stage ? "ذخیره تغییرات" : "افزودن مرحله"}
+          </Button>
+          <DialogClose asChild>
+            <Button variant="outline">انصراف</Button>
+          </DialogClose>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {!stage &&
+          (free.length ? (
+            <Field label="نوع مرحله" htmlFor="st-type" required error={err.type}>
+              <Select
+                id="st-type"
+                value={type}
+                onValueChange={(v) => {
+                  setType(v as StageType);
+                  setPeople([]);
+                }}
+                options={free.map((t) => ({ value: t, label: STAGE_LABEL[t] }))}
+              />
+            </Field>
+          ) : (
+            <p className="rounded-xl bg-muted/60 px-3 py-2.5 text-[13px] text-muted-foreground">همه انواع مرحله در مسیر این متقاضی هست.</p>
+          ))}
+        <Field label="تاریخ مصاحبه" htmlFor="st-date" required error={err.date}>
+          <DatePicker id="st-date" value={date} onChange={setDate} invalid={!!err.date} min={startOfToday().getTime()} />
+        </Field>
+        <Field label={type && MULTI_ASSIGNEE[type] ? "ارزیاب‌ها" : "ارزیاب"} htmlFor="st-people" required error={err.people}>
+          <PeoplePicker id="st-people" people={pool} value={people} onChange={setPeople} multiple={!!type && MULTI_ASSIGNEE[type]} invalid={!!err.people} />
+        </Field>
+      </div>
+    </Dialog>
   );
 }
 
 // ───── final decision (modal) ─────
-function DecisionDialog({ c, open, onOpenChange }: { c: Candidate; open: boolean; onOpenChange: (v: boolean) => void }) {
+function DecisionDialog({ c, open, preset, onOpenChange }: { c: Candidate; open: boolean; preset?: "accepted" | "rejected"; onOpenChange: (v: boolean) => void }) {
   const { data, actions } = useStore();
   const [choice, setChoice] = useState<"accepted" | "rejected" | null>(null);
   const [reason, setReason] = useState(c.decisionReason ?? "");
@@ -326,11 +439,11 @@ function DecisionDialog({ c, open, onOpenChange }: { c: Candidate; open: boolean
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   useEffect(() => {
     if (open) {
-      setChoice(c.decision === "pending" ? null : c.decision);
+      setChoice(preset ?? (c.decision === "pending" ? null : c.decision));
       setReason(c.decisionReason ?? "");
       setErr(false);
     }
-  }, [open, c.decision, c.decisionReason]);
+  }, [open, preset, c.decision, c.decisionReason]);
   const rejected = c.stages.filter((s) => !s.cancelled && s.submissions.some((x) => x.verdict === "reject"));
   const left = c.stages.filter((s) => !s.cancelled && !isStageSubmitted(s));
   const team = data.teams.find((t) => t.id === data.positions.find((p) => p.id === c.positionId)?.teamId);
@@ -604,10 +717,10 @@ function ProfileCards({ c }: { c: Candidate }) {
           </div>
         )}
       </Card>
-      <div className="contents">
+      <div className="space-y-5">
         <Card>
-          <CardHeader title="راه‌های ارتباطی" />
-          <ul className="space-y-3 px-5 pb-5 text-[13.5px]">
+          <CardHeader title="راه‌های ارتباطی" icon={<Icon icon={Call} size={18} />} />
+          <ul className="space-y-3.5 px-5 pt-1 pb-5 text-[13.5px]">
             <li className="flex items-center gap-2.5">
               <Icon icon={Call} size={18} className="text-muted-foreground" />
               <a className="ltr hover:text-brand" href={`tel:${c.phone}`}>{faNum(c.phone)}</a>
@@ -624,8 +737,9 @@ function ProfileCards({ c }: { c: Candidate }) {
             ))}
           </ul>
         </Card>
-        <Card className="p-4">
-          <p className="mb-2 text-[13px] font-medium">رزومه</p>
+        <Card>
+          <CardHeader title="رزومه" icon={<Icon icon={DocumentText} size={18} />} />
+          <div className="px-5 pt-1 pb-5">
           {c.resumeFile ? (
             <button type="button" onClick={() => toast("در نسخه نمایشی فایل واقعی ذخیره نمی‌شود.")} className="flex w-full items-center gap-3 rounded-xl border border-border p-3 text-start transition-colors hover:bg-accent">
               <span className="flex size-10 items-center justify-center rounded-lg bg-destructive-subtle text-destructive-text">
@@ -640,6 +754,7 @@ function ProfileCards({ c }: { c: Candidate }) {
           ) : (
             <p className="text-[13px] text-muted-foreground">رزومه‌ای پیوست نشده است.</p>
           )}
+          </div>
         </Card>
       </div>
     </div>

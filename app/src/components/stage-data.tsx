@@ -29,8 +29,8 @@ export interface FormData {
 
 /** The yes/no checklist each stage reviews. The CEO has none: they read earlier results and decide. */
 export const ITEM_SETS: Partial<Record<StageType, { list: string[]; title: string; hint: string; notesRequired: boolean }>> = {
-  hr: { list: HR_TOPICS, title: "الزامات همکاری", hint: "هر موضوع را با متقاضی مرور کنید و دلیل تصمیمتان را بنویسید.", notesRequired: true },
-  psych: { list: PSYCH_TESTS, title: "آزمون‌های روان‌شناختی", hint: "نتیجه هر آزمون را نسبت به این موقعیت بسنجید و دلیلش را بنویسید.", notesRequired: true },
+  hr: { list: HR_TOPICS, title: "الزامات همکاری", hint: "هر موضوع را با متقاضی مرور کنید. توضیح هر مورد اختیاری است.", notesRequired: false },
+  psych: { list: PSYCH_TESTS, title: "آزمون‌های روان‌شناختی", hint: "نتیجه هر آزمون را نسبت به این موقعیت بسنجید. توضیح هر آزمون اختیاری است.", notesRequired: false },
   lead: { list: LEAD_TOPICS, title: "محورهای مصاحبه", hint: "هر محور را جداگانه بسنجید. توضیح هر محور اختیاری است.", notesRequired: false },
 };
 
@@ -78,7 +78,7 @@ export function SubmissionDetails({ c, type, d }: { c: Candidate; type: StageTyp
                 <ul className="space-y-1">
                   {list.map((cr) => (
                     <li key={cr.id} className="flex items-center gap-3 text-[13px]">
-                      <ToolLogo name={cr.title} size={14} />
+                      <ToolLogo name={cr.title} />
                       <span className="min-w-0 flex-1 truncate" dir="auto">
                         {cr.title}
                       </span>
@@ -136,12 +136,12 @@ export function SubmissionDetails({ c, type, d }: { c: Candidate; type: StageTyp
   );
 }
 
-/** One evaluator's result in a compact row: who, role, summary, when, verdict, score, and the way into the full form. */
+/** One evaluator's result in one row: who, role, when and tech score up front; summary below; verdict and the way into the full form at the row's end. */
 export function SubmissionRow({ c, type, stageId, sub, canOpen, children }: { c: Candidate; type: StageType; stageId: string; sub: Submission; canOpen: boolean; children?: React.ReactNode }) {
   const { data } = useStore();
   const ev = data.employees.find((e) => e.id === sub.userId);
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 gap-3">
         <Avatar name={ev?.name ?? "؟"} size={38} />
         <div className="min-w-0 flex-1">
@@ -149,28 +149,28 @@ export function SubmissionRow({ c, type, stageId, sub, canOpen, children }: { c:
             <span className="text-[14px] font-bold">{ev?.name ?? "ارزیاب حذف‌شده"}</span>
             <span className="text-[12.5px] text-muted-foreground">{ROLE_LABEL[STAGE_ROLE[type]]}</span>
             {sub.submittedAt && <span className="text-[12px] text-muted-foreground">· ثبت {faDate(sub.submittedAt)}</span>}
+            {sub.submittedAt && <ScoreBadge score={sub.score} />}
           </div>
           {sub.submittedAt ? (
-            <>
-              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <VerdictBadge type={type} verdict={sub.verdict} />
-                <ScoreBadge score={sub.score} />
-              </div>
-              {sub.summary && <p className="mt-2 text-[13.5px] leading-7">{sub.summary}</p>}
-            </>
+            sub.summary ? <p className="mt-1 line-clamp-2 text-[13.5px] leading-7 text-foreground-alt">{sub.summary}</p> : <p className="mt-1 text-[12.5px] text-muted-foreground">خلاصه‌ای ننوشته است.</p>
           ) : (
             <p className="mt-0.5 text-[12.5px] text-muted-foreground">{sub.draftSavedAt ? "پیش‌نویس ذخیره کرده و هنوز ثبت نکرده است." : "هنوز نتیجه‌ای ثبت نکرده است."}</p>
           )}
           {children}
         </div>
       </div>
-      {sub.submittedAt && canOpen && (
-        <Button asChild variant="outline" className="shrink-0 self-start">
-          <Link to={`/candidates/${c.id}/stage/${stageId}?view=${sub.userId}`}>
-            <Icon icon={DocumentText} size={17} />
-            بررسی فرم
-          </Link>
-        </Button>
+      {sub.submittedAt && (
+        <div className="flex shrink-0 items-center gap-2 ps-[50px] sm:ps-0">
+          <VerdictBadge type={type} verdict={sub.verdict} />
+          {canOpen && (
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/candidates/${c.id}/stage/${stageId}?view=${sub.userId}`}>
+                <Icon icon={DocumentText} size={16} />
+                جزئیات
+              </Link>
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

@@ -13,6 +13,7 @@ import type {
   Position,
   Reminder,
   ReminderSettings,
+  Stage,
   Submission,
   Team,
 } from "@/data/types";
@@ -133,6 +134,53 @@ function makeActions(update: Store["update"], getMe: () => Employee | undefined)
         d.employees
           .filter((e) => e.roles.includes("hr"))
           .forEach((e) => notify(d, { userId: e.id, text: `تصمیم نهایی ${candidateName(c)} ثبت شد: ${label}.`, href: `/candidates/${c.id}`, tone: decision === "accepted" ? "success" : "info" }));
+      });
+    },
+    /** Change a stage that has no submitted result yet: interview day and evaluators. Kept submissions stay as drafts. */
+    updateStage(candidateId: string, stageId: string, patch: { interviewDate: number; evaluatorIds: string[] }) {
+      update((d) => {
+        const c = d.candidates.find((x) => x.id === candidateId);
+        const st = c?.stages.find((s) => s.id === stageId);
+        if (!c || !st || st.submissions.some((x) => x.submittedAt) || !patch.evaluatorIds.length) return;
+        const me = getMe();
+        const added = patch.evaluatorIds.filter((u) => !st.submissions.some((x) => x.userId === u));
+        st.interviewDate = patch.interviewDate;
+        st.submissions = patch.evaluatorIds.map((u) => st.submissions.find((x) => x.userId === u) ?? { userId: u });
+        if (me) c.history.push({ at: Date.now(), userId: me.id, text: `ویرایش ${STAGE_LABEL[st.type]}` });
+        const idx = c.stages.indexOf(st);
+        const open = idx === 0 || isStageSubmitted(c.stages[idx - 1]);
+        if (open && c.decision === "pending")
+          added.forEach((u) => notify(d, { userId: u, text: `نوبت شماست: ${STAGE_LABEL[st.type]} با ${candidateName(c)}.`, href: `/candidates/${c.id}/stage/${st.id}`, tone: "info" }));
+      });
+    },
+    /** Add a stage at the end of the path, or before the first stage that has no result. */
+    addStage(candidateId: string, stage: Stage) {
+      update((d) => {
+        const c = d.candidates.find((x) => x.id === candidateId);
+        const me = getMe();
+        if (!c || c.decision !== "pending") return;
+        c.stages.push(stage);
+        if (me) c.history.push({ at: Date.now(), userId: me.id, text: `افزودن ${STAGE_LABEL[stage.type]}` });
+        const idx = c.stages.length - 1;
+        if (idx === 0 || isStageSubmitted(c.stages[idx - 1]))
+          stage.submissions.forEach((x) => notify(d, { userId: x.userId, text: `نوبت شماست: ${STAGE_LABEL[stage.type]} با ${candidateName(c)}.`, href: `/candidates/${c.id}/stage/${stage.id}`, tone: "info" }));
+      });
+    },
+    /** Remove a stage with no submitted result; the next one opens when everything before it is in. */
+    removeStage(candidateId: string, stageId: string) {
+      update((d) => {
+        const c = d.candidates.find((x) => x.id === candidateId);
+        const idx = c ? c.stages.findIndex((s) => s.id === stageId) : -1;
+        const me = getMe();
+        if (!c || idx < 0 || c.stages[idx].submissions.some((x) => x.submittedAt) || c.stages.length < 2) return;
+        const [gone] = c.stages.splice(idx, 1);
+        if (me) c.history.push({ at: Date.now(), userId: me.id, text: `حذف ${STAGE_LABEL[gone.type]}` });
+        const next = c.stages[idx];
+        const wasWaiting = idx > 0 && !isStageSubmitted(c.stages[idx - 1]);
+        if (c.decision === "pending" && next && !wasWaiting && !isStageSubmitted(next))
+          next.submissions.forEach((x) => notify(d, { userId: x.userId, text: `نوبت شماست: ${STAGE_LABEL[next.type]} با ${candidateName(c)}.`, href: `/candidates/${c.id}/stage/${next.id}`, tone: "info" }));
+        if (c.decision === "pending" && !next && c.stages.every(isStageSubmitted))
+          d.employees.filter((e) => e.roles.includes("ceo")).forEach((e) => notify(d, { userId: e.id, text: `همه مراحل ${candidateName(c)} ثبت شد. تصمیم نهایی با شماست.`, href: `/candidates/${c.id}#decision`, tone: "info" }));
       });
     },
     setAnnounced(candidateId: string, value: boolean) {

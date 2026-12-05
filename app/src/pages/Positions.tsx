@@ -243,7 +243,7 @@ function PositionCard({ p, i, canEdit, onEdit }: { p: Position; i: number; canEd
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: Math.min(i, 9) * 0.035, duration: 0.3 }}>
       <Card className={cn("group relative flex h-full flex-col transition-[box-shadow,border-color] hover:border-border-strong hover:shadow-md", !p.open && "bg-muted/30")}>
-        <div className="flex items-start gap-3 p-5">
+        <div className="flex items-start gap-3 p-5 pb-4">
           {st.team && <TeamMark team={st.team} size={42} muted={!p.open} />}
           <div className="min-w-0 flex-1">
             <h3 className={cn("text-[16px] font-bold leading-7", !p.open && "text-muted-foreground")}>
@@ -259,11 +259,7 @@ function PositionCard({ p, i, canEdit, onEdit }: { p: Position; i: number; canEd
             <Badge tone={p.open ? "success" : "neutral"}>{p.open ? "باز" : "بسته"}</Badge>
           </div>
         </div>
-        <p className="truncate px-5 text-[12.5px] text-foreground-alt">
-          {COLLAB[p.collab]} · {p.hub}
-          {st.form ? ` · ${st.form.title}` : ""}
-        </p>
-        <dl className="mx-5 mt-4 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
+        <dl className="mx-5 mb-5 grid grid-cols-3 rounded-xl bg-muted/50 py-3">
           {[
             ["در جریان", st.pending],
             ["کل متقاضیان", st.total],

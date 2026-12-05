@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Add, ArrowDown,  ArrowRight,  ArrowUp, Briefcase,  CloseCircle, Danger, DocumentText, DocumentUpload, HambergerMenu, Link21, Profile, Routing2, TickCircle, Timer1, Trash } from "iconsax-react";
+import { Add, ArrowLeft2, ArrowDown,  ArrowRight,  ArrowUp, Briefcase,  CloseCircle, Danger, DocumentText, DocumentUpload, HambergerMenu, Link21, Profile, Routing2, TickCircle, Timer1, Trash } from "iconsax-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -432,32 +432,11 @@ export function NewCandidatePage() {
             id="fld-stages"
             n={3}
             title="مسیر مصاحبه"
-            description="یک مسیر آماده انتخاب کنید و بعد ارزیاب و تاریخ هر مرحله را تنظیم کنید. هر مرحله بعد از ثبت کامل مرحله قبل باز می‌شود."
             icon={Routing2}
             invalid={!!err.stages}
             done={stagesDone}
           >
-            <ol className="mb-4 grid gap-2 rounded-xl bg-muted/60 p-3 text-[12.5px] sm:grid-cols-3">
-              {[
-                ["مسیر را انتخاب کنید", "یکی از مسیرهای آماده یا مسیر دلخواه"],
-                ["ارزیاب و تاریخ", "برای هر مرحله، مصاحبه‌کننده و روز مصاحبه"],
-                ["ترتیب را بچینید", "با کشیدن یا فلش‌ها؛ هر مرحله بعد از قبلی باز می‌شود"],
-              ].map(([t, d], k) => {
-                const doneStep = k === 0 ? stages.length > 0 : k === 1 ? stagesDone : false;
-                return (
-                  <li key={t} className="flex items-start gap-2.5">
-                    <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold", doneStep ? "bg-primary text-primary-foreground" : "bg-card text-foreground-alt ring-1 ring-border")}>
-                      {doneStep ? <Icon icon={TickCircle} size={14} variant="Bold" /> : faNum(k + 1)}
-                    </span>
-                    <span className="min-w-0">
-                      <b className="block font-bold">{t}</b>
-                      <span className="text-muted-foreground">{d}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-            <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-label="مسیرهای آماده">
+            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="مسیرهای آماده">
               {STAGE_TEMPLATES.map((t) => {
                 const on = template === t.name;
                 return (
@@ -465,33 +444,25 @@ export function NewCandidatePage() {
                     key={t.name}
                     type="button"
                     role="radio"
-                    onClick={() => applyTemplate(t.name, t.stages)}
                     aria-checked={on}
+                    title={t.hint}
+                    onClick={() => applyTemplate(t.name, t.stages)}
                     className={cn(
-                      "rounded-xl border p-4 text-start transition-[border-color,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
-                      on ? "border-brand bg-brand-soft/40 shadow-xs" : "border-border hover:border-border-strong hover:bg-muted/30",
+                      "rounded-xl border px-3 py-2.5 text-start transition-[border-color,box-shadow,background-color] focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-brand/25",
+                      on ? "border-brand bg-brand-soft/40 shadow-xs" : "border-border hover:border-border-strong",
                     )}
                   >
-                    <span className="flex items-start gap-2.5">
-                      <span className={cn("mt-0.5 flex size-[18px] shrink-0 items-center justify-center rounded-full border-2", on ? "border-brand" : "border-border-strong")}>
-                        {on && <span className="size-2 rounded-full bg-brand" />}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="flex items-center justify-between gap-2">
-                          <span className="text-[14px] font-bold">{t.name}</span>
-                          <span className="text-[12px] text-muted-foreground">{faNum(t.stages.length)} مرحله</span>
-                        </span>
-                        <span className="block text-[12px] text-muted-foreground">{t.hint}</span>
-                      </span>
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-bold">{t.name}</span>
+                      <span className="text-[12px] text-muted-foreground">{faNum(t.stages.length)} مرحله</span>
                     </span>
-                    <span className="mt-3.5 flex items-start overflow-hidden">
+                    <span className="mt-1.5 flex flex-wrap items-center gap-1">
                       {t.stages.map((st, k) => (
-                        <span key={k} className="relative flex min-w-0 flex-1 flex-col items-center gap-1 text-center">
-                          {k > 0 && <span className="absolute top-[9px] right-1/2 left-[-50%] h-px bg-border-strong" aria-hidden="true" />}
-                          <span className="relative z-10 flex size-[19px] items-center justify-center rounded-full text-[10.5px] font-bold text-white ring-2 ring-card" style={{ background: STAGE_COLOR[st] }}>
-                            {faNum(k + 1)}
+                        <span key={k} className="flex items-center gap-1">
+                          {k > 0 && <Icon icon={ArrowLeft2} size={11} className="text-muted-foreground" />}
+                          <span className="rounded-md px-1.5 text-[11.5px] leading-5 font-medium" style={{ background: `color-mix(in oklab, ${STAGE_COLOR[st]} 13%, transparent)`, color: `color-mix(in oklab, ${STAGE_COLOR[st]} 85%, var(--foreground))` }}>
+                            {STAGE_SHORT[st]}
                           </span>
-                          <span className="w-full truncate text-[11px] text-foreground-alt">{STAGE_SHORT[st]}</span>
                         </span>
                       ))}
                     </span>

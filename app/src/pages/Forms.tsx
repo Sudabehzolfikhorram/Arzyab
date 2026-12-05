@@ -167,19 +167,23 @@ export function FormsPage() {
                     </p>
                   </div>
                   {f.status === "draft" && <Badge tone="warning">پیش‌نویس</Badge>}
+                  <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-foreground-alt transition-colors group-hover:bg-primary group-hover:text-primary-foreground" aria-hidden="true">
+                    <Icon icon={ArrowLeft} size={16} />
+                  </span>
                 </div>
-                <div className="mt-auto flex items-center gap-4 border-t border-border px-5 py-3 text-[12px] text-muted-foreground">
-                  <span>
-                    <b className="font-bold text-foreground tabular-nums">{faNum(f.criteria.length)}</b> معیار
-                  </span>
-                  <span>
-                    <b className="font-bold text-foreground tabular-nums">{faNum(weight)}</b> وزن کل
-                  </span>
-                  <span>
-                    <b className="font-bold text-foreground tabular-nums">{faNum(positions)}</b> موقعیت
-                  </span>
-                  <span className="ms-auto">{faDate(f.updatedAt)}</span>
-                </div>
+                <dl className="mx-5 mb-4 grid grid-cols-3 rounded-xl bg-muted/50 py-3 text-start">
+                  {[
+                    ["معیار", f.criteria.length],
+                    ["وزن کل", weight],
+                    ["موقعیت", positions],
+                  ].map(([k, v], j) => (
+                    <div key={k} className={cn("px-4", j > 0 && "border-s border-border")}>
+                      <dt className="text-[11.5px] text-muted-foreground">{k}</dt>
+                      <dd className="mt-0.5 text-[16px] font-bold tabular-nums">{faNum(v as number)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <p className="mt-auto border-t border-border px-5 py-3 text-[12px] text-muted-foreground">به‌روزرسانی {faDate(f.updatedAt)}</p>
               </Card>
             </motion.div>
           ))}
@@ -688,7 +692,7 @@ function CriterionAdder({ section, taken, onAdd, empty, placeholder }: { section
                   </>
                 ) : (
                   <>
-                    <ToolLogo name={o} size={16} />
+                    <ToolLogo name={o} size={24} />
                     <span className="min-w-0 flex-1 truncate" dir="auto">
                       {o}
                     </span>
@@ -735,7 +739,7 @@ function FormPreview({ open, onOpenChange, form }: { open: boolean; onOpenChange
                   <li key={c.id} className="rounded-xl border border-border p-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex items-center gap-2 text-[13.5px] font-medium" dir="auto">
-                        <ToolLogo name={c.title} size={16} />
+                        <ToolLogo name={c.title} />
                         {c.title || "بدون عنوان"}
                       </span>
                       <span className="text-[11.5px] text-muted-foreground">وزن {faNum(c.weight)}</span>

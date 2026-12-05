@@ -140,7 +140,7 @@ function Overview({ teams }: { teams: Team[] }) {
                           <Link to={`/teams/${t.id}`} className="block font-bold hover:text-brand" onClick={(e) => e.stopPropagation()}>
                             {t.name}
                           </Link>
-                          <span className="ltr block text-start text-[11.5px] text-muted-foreground">#{t.code}</span>
+                          <span className="block text-right text-[11.5px] text-muted-foreground tabular-nums">#{t.code}</span>
                         </span>
                       </span>
                     </td>
@@ -489,7 +489,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
             <Input id="team-name" value={draft.name} onChange={(e) => set({ name: e.target.value })} aria-invalid={!!err.name} placeholder="مثلاً زیرساخت" />
           </Field>
           <Field label="کد تیم" htmlFor="team-code" required error={err.code}>
-            <Input id="team-code" dir="ltr" inputMode="numeric" maxLength={4} className="text-left" value={draft.code} onChange={(e) => set({ code: toLatinDigits(e.target.value).replace(/\D/g, "") })} aria-invalid={!!err.code} />
+            <Input id="team-code" dir="ltr" inputMode="numeric" maxLength={4} className="text-right" value={draft.code} onChange={(e) => set({ code: toLatinDigits(e.target.value).replace(/\D/g, "") })} aria-invalid={!!err.code} />
           </Field>
         </div>
         <Field label="توضیح" htmlFor="team-desc" hint="یک جمله درباره کار این تیم.">
@@ -530,8 +530,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
           {err.sub && <p className="mt-1.5 text-[12.5px] text-destructive-text">{err.sub}</p>}
         </div>
 
-        <div>
-          <p className="mb-2 text-[14px] font-medium">عناوین شغلی تیم</p>
+        <Field label="عناوین شغلی تیم" hint={`${faNum(draft.jobTitleIds.length)} عنوان انتخاب شده. موقعیت‌های این تیم فقط از همین عنوان‌ها ساخته می‌شوند.`}>
           <div className="grid max-h-48 gap-1 overflow-y-auto rounded-xl border border-border p-2 sm:grid-cols-2">
             {data.jobTitles
               .filter((j) => j.active)
@@ -545,7 +544,7 @@ export function TeamDialog({ team, onClose }: { team: Team | null; onClose: () =
                 );
               })}
           </div>
-        </div>
+        </Field>
 
         <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-4 py-3">
           <span>

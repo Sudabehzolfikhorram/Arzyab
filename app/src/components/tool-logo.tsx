@@ -29,23 +29,25 @@ export function hasToolLogo(name: string) {
   return !!(MAP[k] || MONO[k]);
 }
 
-/** A small brand mark for a known tool, or nothing. */
-export function ToolLogo({ name, size = 18, className }: { name: string; size?: number; className?: string }) {
+/** A tool's brand mark on its own, no frame; 32px by default. */
+export function ToolLogo({ name, size = 32, className }: { name: string; size?: number; className?: string }) {
   const k = name.trim().toLowerCase();
   const si = MAP[k];
   const mono = MONO[k];
   if (!si && !mono) return null;
-  const box = cn("inline-flex shrink-0 items-center justify-center rounded-md border border-border bg-white dark:bg-[#f4f5f8]", className);
   if (si)
     return (
-      <span className={box} style={{ width: size + 6, height: size + 6 }} aria-hidden="true">
-        <svg viewBox="0 0 24 24" width={size - 4} height={size - 4} fill={lum(si.hex) < 0.12 ? "#111" : `#${si.hex}`}>
-          <path d={si.path} />
-        </svg>
-      </span>
+      <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" className={cn("shrink-0", lum(si.hex) < 0.12 && "text-foreground", className)} fill={lum(si.hex) < 0.12 ? "currentColor" : `#${si.hex}`}>
+        <path d={si.path} />
+      </svg>
     );
   return (
-    <span className={cn(box, "border-transparent font-bold text-white")} style={{ width: size + 6, height: size + 6, background: mono![1], fontSize: mono![0].length > 2 ? 7.5 : 9.5 }} aria-hidden="true" dir="ltr">
+    <span
+      className={cn("inline-flex shrink-0 items-center justify-center rounded-[22%] font-bold text-white", className)}
+      style={{ width: size, height: size, background: mono![1], fontSize: size * (mono![0].length > 2 ? 0.3 : 0.4) }}
+      aria-hidden="true"
+      dir="ltr"
+    >
       {mono![0]}
     </span>
   );

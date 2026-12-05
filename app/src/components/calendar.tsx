@@ -168,17 +168,17 @@ function WeekView({ anchor, events, compact, maxPerDay, onOpenDay }: { anchor: n
                 type="button"
                 disabled={!onOpenDay}
                 onClick={() => onOpenDay?.(t)}
-                className="group flex flex-col items-center gap-0.5 border-b border-border pt-3 pb-2 enabled:hover:bg-ghost-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="group flex items-center justify-center gap-2 border-b border-border py-2.5 enabled:hover:bg-ghost-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 aria-label={`${faWeekday(t)} ${faDate(t)}`}
               >
-                <span className={cn("text-[11.5px] font-medium", isToday ? "text-brand" : "text-muted-foreground")}>{WEEKDAYS[i]}</span>
-                <DayNumber t={t} />
+                <span className={cn("text-[12.5px] font-medium", isToday ? "text-brand" : "text-muted-foreground")}>{WEEKDAYS[i]}</span>
+                <DayNumber t={t} size="sm" />
               </button>
               <motion.ul
                 initial="hidden"
                 animate="show"
                 variants={{ show: { transition: { staggerChildren: 0.03, delayChildren: 0.03 * i } } }}
-                className={cn("flex-1", compact ? "min-h-60 space-y-1.5 p-2" : "min-h-[420px] space-y-1 p-1.5")}
+                className={cn("flex-1", compact ? "min-h-36 space-y-1.5 p-2" : "min-h-72 space-y-1 p-1.5")}
               >
                 {ev.slice(0, maxPerDay).map((e) => (
                   <motion.li key={e.id} variants={{ hidden: { opacity: 0, y: 3 }, show: { opacity: 1, y: 0 } }}>

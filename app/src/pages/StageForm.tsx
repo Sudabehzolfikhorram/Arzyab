@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { StageChip, VerdictBadge } from "@/components/domain";
-import { Checkbox, InfoTip, RangeSlider, ScoreRing, Segmented } from "@/components/ui/controls";
+import { Checkbox, InfoTip, RangeSlider, ScoreRing} from "@/components/ui/controls";
 import { Icon } from "@/components/ui/icon";
 import { ConfirmDialog, Tooltip } from "@/components/ui/overlays";
 import { Avatar, Badge, Button, Card, CardHeader, Field, PageHeader, ProgressBar, Textarea } from "@/components/ui/primitives";
@@ -121,7 +121,7 @@ function Shell({ c, stage, children, aside }: { c: Candidate; stage: Stage; chil
         }
       />
       {aside ? (
-        <div className="grid items-start gap-5 lg:grid-cols-[1fr_300px]">
+        <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
           <div className="min-w-0">{children}</div>
           {aside}
         </div>
@@ -155,7 +155,6 @@ const VERDICT_OPTIONS: Record<StageType, Verdict[]> = {
   ceo: ["approve", "reject"],
 };
 const verdictIcon = (v: Verdict) => (v === "approve" ? TickCircle : v === "reject" ? CloseCircle : InfoCircle);
-const verdictToneOf = (v: Verdict) => (v === "approve" ? "success" : v === "reject" ? "danger" : "warning") as "success" | "danger" | "warning";
 
 
 // ───── editable ─────
@@ -181,7 +180,6 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
   const items = form.items ?? [];
   const itemNotes = form.itemNotes ?? [];
   const decided = items.filter(Boolean).length;
-  const usedSections = FORM_SECTIONS.map((_, si) => criteria.some((cr) => cr.section === si));
 
   // suggestion from the checklist or score; the evaluator always confirms the stage result
   const suggested: Verdict | undefined = (() => {
@@ -219,7 +217,6 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
   const problems: string[] = [];
   if (stage.type === "tech") {
     if (scoredCount < criteria.length) problems.push(`${faNum(criteria.length - scoredCount)} معیار هنوز امتیاز ندارد.`);
-    if (usedSections.some((u, si) => u && !form.sectionNotes?.[si]?.trim())) problems.push("برای هر بخش توضیح کوتاه بنویسید.");
   }
   if (set) {
     const left = items.filter((x) => !x).length;
@@ -228,8 +225,8 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
   }
   if (!verdict) problems.push("نتیجه این مرحله را انتخاب کنید.");
   if (mismatch && !form.mismatchReason?.trim()) problems.push("بنویسید چرا نتیجه با پیشنهاد فرم فرق دارد.");
-  if ((stage.type === "lead" || stage.type === "ceo") && !form.notes?.trim()) problems.push("یادداشت‌های مصاحبه را بنویسید.");
-  if (!summary.trim()) problems.push("خلاصه نتیجه را بنویسید.");
+  // the CEO writes only an optional summary; everyone else must summarise their result
+  if (stage.type !== "ceo" && !summary.trim()) problems.push("خلاصه نتیجه را بنویسید.");
 
   const trySubmit = () => {
     setShowErrors(true);
@@ -267,9 +264,12 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
   const setF = (p: Partial<FormData>) => setForm((x) => ({ ...x, ...p }));
   const progress = stage.type === "tech" ? { done: scoredCount, total: criteria.length, label: "معیار" } : set ? { done: decided, total: set.list.length, label: "مورد" } : null;
   const color = STAGE_COLOR[stage.type];
+  // green while the result leans to accept, red while it leans to reject
+  const lean = verdict ?? suggested ?? (items.includes("reject") ? "reject" : items.some(Boolean) ? "approve" : undefined);
+  const tone = lean === "approve" ? "var(--success)" : lean === "reject" ? "var(--destructive)" : lean ? "var(--warning)" : undefined;
 
   const aside = (
-    <div className="space-y-4 lg:sticky lg:top-20">
+    <div className="space-y-4 lg:sticky lg:top-20 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto lg:pb-2 [scrollbar-width:thin]">
       <Card className="p-5">
         {stage.type === "tech" ? (
           <div className="flex flex-col items-center text-center">
@@ -302,11 +302,85 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
                     {faNum(progress.done)} از {faNum(progress.total)} {progress.label}
                   </span>
                 </div>
-                <ProgressBar value={(progress.done / Math.max(1, progress.total)) * 100} color={color} />
+                <ProgressBar value={(progress.done / Math.max(1, progress.total)) * 100} color={tone ?? color} />
               </div>
             )}
           </div>
         )}
+      </Card>
+      <Card className="p-5" data-invalid={showErrors && (!verdict || (mismatch && !form.mismatchReason?.trim()))}>
+        <p className="text-[14px] font-bold">
+          ثبت نتیجه این مرحله<span className="ms-0.5 text-destructive-text">*</span>
+        </p>
+        <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+          {suggested && !mismatch ? `پیشنهاد فرم: ${VERDICT_LABEL[stage.type][suggested]}` : stage.type === "ceo" ? "نتیجه مصاحبه شما؛ تصمیم نهایی جداگانه ثبت می‌شود." : "یکی را انتخاب کنید."}
+        </p>
+        <div role="radiogroup" aria-label="نتیجه این مرحله" className="mt-3 space-y-2">
+          {VERDICT_OPTIONS[stage.type].map((v) => {
+            const on = verdict === v;
+            const t = v === "approve" ? "var(--success)" : v === "reject" ? "var(--destructive)" : "var(--warning)";
+            return (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => setChosen(v)}
+                className={cn(
+                  "flex h-11 w-full items-center gap-2.5 rounded-xl border px-3 text-start text-[14px] font-medium transition-[background-color,border-color,color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30",
+                  on ? "border-transparent" : cn("bg-card text-foreground-alt hover:border-border-strong", showErrors && !verdict ? "border-destructive/50" : "border-border"),
+                )}
+                style={on ? { background: `color-mix(in oklab, ${t} 13%, var(--card))`, color: `color-mix(in oklab, ${t} 82%, var(--foreground))`, boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${t} 55%, transparent)` } : undefined}
+              >
+                <motion.span key={`${v}-${on}`} initial={on ? { scale: 0.4, rotate: -30 } : false} animate={{ scale: [0.4, 1.25, 1], rotate: 0 }} transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }} className="flex">
+                  <Icon icon={verdictIcon(v)} size={19} variant={on ? "Bold" : "Linear"} />
+                </motion.span>
+                {VERDICT_LABEL[stage.type][v] ?? v}
+                {suggested === v && !on && <span className="ms-auto text-[11.5px] font-normal text-muted-foreground">پیشنهاد فرم</span>}
+              </button>
+            );
+          })}
+        </div>
+        {showErrors && !verdict && <p className="mt-1.5 text-[12.5px] text-destructive-text">یکی را انتخاب کنید.</p>}
+          <AnimatePresence initial={false}>
+            {mismatch && (
+              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+                <div className="mt-3 rounded-xl border border-warning/40 bg-warning-subtle/60 p-3.5" data-invalid={showErrors && !form.mismatchReason?.trim()}>
+                  <p className="flex items-start gap-2 text-[13.5px] leading-6">
+                    <Icon icon={Warning2} size={18} variant="Bold" className="mt-0.5 shrink-0 text-warning" />
+                    <span>
+                      <b className="font-bold">نتیجه با فرم هم‌خوان نیست. </b>
+                      {mismatchText}
+                    </span>
+                  </p>
+                  <Field
+                    label="چرا نتیجه متفاوت است؟"
+                    htmlFor="mismatch"
+                    required
+                    className="mt-3"
+                    error={showErrors && !form.mismatchReason?.trim() ? "دلیل این تفاوت را بنویسید." : undefined}
+                    hint="این توضیح کنار نتیجه شما به ارزیاب‌های بعدی و مدیرعامل نشان داده می‌شود."
+                  >
+                    <Textarea
+                      id="mismatch"
+                      rows={2}
+                      value={form.mismatchReason ?? ""}
+                      aria-invalid={showErrors && !form.mismatchReason?.trim()}
+                      placeholder={verdict === "reject" ? "مثلاً: همه الزامات را دارد اما سابقه کار تیمی‌اش با فرهنگ ما جور نیست." : "مثلاً: در یک محور ضعیف بود ولی بقیه موارد آن‌قدر قوی است که ارزش ادامه دارد."}
+                      onChange={(e) => setF({ mismatchReason: e.target.value })}
+                    />
+                  </Field>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        <Button variant="primary" size="lg" className="mt-4 w-full" onClick={trySubmit}>
+          ثبت نتیجه
+        </Button>
+        <p className="mt-2 flex items-center justify-center gap-1.5 text-[12px] text-muted-foreground">
+          <Icon icon={Save2} size={14} />
+          {savedAt ? "پیش‌نویس ذخیره شد" : "تغییرات خودکار ذخیره می‌شود"}
+        </p>
       </Card>
       {c.hrNotes && (
         <Card className="p-4">
@@ -344,109 +418,27 @@ function EditableForm({ c, stage, sub, late, onOutcome }: { c: Candidate; stage:
           />
         )}
 
-        <Card className="p-5" data-invalid={showErrors && (!verdict || (mismatch && !form.mismatchReason?.trim()) || ((stage.type === "lead" || stage.type === "ceo") && !form.notes?.trim()))}>
-          <Field
-            label="نتیجه این مرحله"
-            required
-            error={showErrors && !verdict ? "یکی را انتخاب کنید." : undefined}
-            hint={
-              mismatch
-                ? undefined
-                : suggested
-                  ? `پیشنهاد فرم: ${VERDICT_LABEL[stage.type][suggested]}. در صورت نیاز تغییرش دهید.`
-                  : stage.type === "ceo"
-                    ? "این نتیجه مصاحبه شماست. تصمیم نهایی را بعد از ثبت همه مراحل در پرونده متقاضی ثبت می‌کنید."
-                    : undefined
-            }
-          >
-            <Segmented
-              size="lg"
-              invalid={showErrors && !verdict}
-              value={verdict}
-              onChange={setChosen}
-              options={VERDICT_OPTIONS[stage.type].map((v) => ({
-                value: v,
-                label: VERDICT_LABEL[stage.type][v] ?? v,
-                tone: verdictToneOf(v),
-                icon: <Icon icon={verdictIcon(v)} size={16} variant="Bold" />,
-              }))}
-            />
-          </Field>
-          <AnimatePresence initial={false}>
-            {mismatch && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
-                <div className="mt-4 rounded-xl border border-warning/40 bg-warning-subtle/60 p-3.5" data-invalid={showErrors && !form.mismatchReason?.trim()}>
-                  <p className="flex items-start gap-2 text-[13.5px] leading-6">
-                    <Icon icon={Warning2} size={18} variant="Bold" className="mt-0.5 shrink-0 text-warning" />
-                    <span>
-                      <b className="font-bold">نتیجه با فرم هم‌خوان نیست. </b>
-                      {mismatchText}
-                    </span>
-                  </p>
-                  <Field
-                    label="چرا نتیجه متفاوت است؟"
-                    htmlFor="mismatch"
-                    required
-                    className="mt-3"
-                    error={showErrors && !form.mismatchReason?.trim() ? "دلیل این تفاوت را بنویسید." : undefined}
-                    hint="این توضیح کنار نتیجه شما به ارزیاب‌های بعدی و مدیرعامل نشان داده می‌شود."
-                  >
-                    <Textarea
-                      id="mismatch"
-                      rows={2}
-                      value={form.mismatchReason ?? ""}
-                      aria-invalid={showErrors && !form.mismatchReason?.trim()}
-                      placeholder={verdict === "reject" ? "مثلاً: همه الزامات را دارد اما سابقه کار تیمی‌اش با فرهنگ ما جور نیست." : "مثلاً: در یک محور ضعیف بود ولی بقیه موارد آن‌قدر قوی است که ارزش ادامه دارد."}
-                      onChange={(e) => setF({ mismatchReason: e.target.value })}
-                    />
-                  </Field>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-          {(stage.type === "lead" || stage.type === "ceo") && (
-            <Field
-              label="یادداشت‌های مصاحبه"
-              htmlFor="notes"
-              required
-              className="mt-4"
-              error={showErrors && !form.notes?.trim() ? "یادداشت‌های مصاحبه را بنویسید." : undefined}
-              hint={stage.type === "ceo" ? "نکته‌هایی که در گفت‌وگو با متقاضی دیدید." : "برای مدیرعامل و ارزیاب‌های بعدی دیده می‌شود."}
-            >
-              <Textarea id="notes" rows={3} value={form.notes ?? ""} aria-invalid={showErrors && !form.notes?.trim()} onChange={(e) => setF({ notes: e.target.value })} placeholder="مثلاً: انگیزه‌اش برای رشد در تیم روشن بود؛ درباره انتظار حقوقی هنوز نگرانی دارم." />
+        {stage.type === "lead" && (
+          <Card className="p-5">
+            <Field label="یادداشت‌های مصاحبه" htmlFor="notes" hint="اختیاری. برای مدیرعامل و ارزیاب‌های بعدی دیده می‌شود.">
+              <Textarea id="notes" rows={3} value={form.notes ?? ""} onChange={(e) => setF({ notes: e.target.value })} placeholder="مثلاً: انگیزه‌اش برای رشد در تیم روشن بود؛ درباره انتظار حقوقی هنوز نگرانی دارم." />
             </Field>
-          )}
-        </Card>
+          </Card>
+        )}
 
-        <Card className="p-5" data-invalid={showErrors && !summary.trim()}>
+        <Card className="p-5" data-invalid={stage.type !== "ceo" && showErrors && !summary.trim()}>
           <Field
             label="خلاصه نتیجه"
             htmlFor="summary"
-            required
-            error={showErrors && !summary.trim() ? "خلاصه نتیجه را بنویسید." : undefined}
-            hint="برای همه ارزیاب‌ها و مدیرعامل نمایش داده می‌شود."
+            required={stage.type !== "ceo"}
+            error={stage.type !== "ceo" && showErrors && !summary.trim() ? "خلاصه نتیجه را بنویسید." : undefined}
+            hint={stage.type === "ceo" ? "اختیاری. در پرونده متقاضی کنار نتیجه شما نمایش داده می‌شود." : "برای همه ارزیاب‌ها و مدیرعامل نمایش داده می‌شود."}
             aside={<span className={cn("text-[12px] tabular-nums", summary.length > SUMMARY_MAX - 15 ? "text-warning" : "text-muted-foreground")}>{faNum(summary.length)}/{faNum(SUMMARY_MAX)}</span>}
           >
-            <Textarea id="summary" rows={2} maxLength={SUMMARY_MAX} value={summary} aria-invalid={showErrors && !summary.trim()} onChange={(e) => setSummary(e.target.value)} placeholder="مثلاً: مبانی قوی، در طراحی پایگاه داده نیاز به تمرین دارد." />
+            <Textarea id="summary" rows={2} maxLength={SUMMARY_MAX} value={summary} aria-invalid={stage.type !== "ceo" && showErrors && !summary.trim()} onChange={(e) => setSummary(e.target.value)} placeholder="مثلاً: مبانی قوی، در طراحی پایگاه داده نیاز به تمرین دارد." />
           </Field>
         </Card>
 
-        {/* sticky submit bar */}
-        <div className="sticky bottom-3 z-20">
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card/90 px-4 py-3 shadow-xl backdrop-blur-md">
-            <span className="flex min-w-0 items-center gap-1.5 text-[12.5px] text-muted-foreground">
-              <Icon icon={Save2} size={16} />
-              <AnimatePresence mode="wait">
-                <motion.span key={savedAt ?? 0} initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="truncate">
-                  {savedAt ? "پیش‌نویس ذخیره شد" : "تغییرات به‌طور خودکار ذخیره می‌شود"}
-                </motion.span>
-              </AnimatePresence>
-            </span>
-            <Button variant="primary" onClick={trySubmit}>
-              ثبت نتیجه
-            </Button>
-          </div>
-        </div>
       </div>
 
       <ConfirmDialog
@@ -499,7 +491,6 @@ function TechForm({ criteria, form, setF, showErrors }: { criteria: Criterion[];
         const list = criteria.filter((cr) => cr.section === si);
         if (!list.length) return null;
         const done = list.filter((cr) => scores[cr.id] != null).length;
-        const noteMissing = showErrors && !notes[si]?.trim();
         return (
           <Card key={title}>
             <div className="flex items-center gap-2 px-5 pt-4 pb-3">
@@ -517,7 +508,7 @@ function TechForm({ criteria, form, setF, showErrors }: { criteria: Criterion[];
                   <li key={cr.id} className={cn("grid items-center gap-x-6 gap-y-1 px-5 py-3.5 md:grid-cols-[minmax(0,1fr)_minmax(0,320px)]", missing && "bg-destructive-subtle/30")} data-invalid={missing}>
                     <div className="min-w-0">
                       <p className="flex flex-wrap items-center gap-x-2 text-[14px] font-medium">
-                        <ToolLogo name={cr.title} size={16} />
+                        <ToolLogo name={cr.title} />
                         <span dir="auto">{cr.title}</span>
                         <span className="text-[11.5px] font-normal text-muted-foreground">وزن {faNum(cr.weight)}</span>
                       </p>
@@ -528,12 +519,11 @@ function TechForm({ criteria, form, setF, showErrors }: { criteria: Criterion[];
                 );
               })}
             </ul>
-            <div className="border-t border-border px-5 py-4" data-invalid={noteMissing}>
+            <div className="border-t border-border px-5 py-4">
               <label htmlFor={`sec-note-${si}`} className="mb-1.5 flex items-center gap-1 text-[13px] font-medium">
-                چرا این امتیازها؟<span className="text-destructive-text">*</span>
+                چرا این امتیازها؟ <span className="text-[12px] font-normal text-muted-foreground">(اختیاری)</span>
               </label>
-              <Textarea id={`sec-note-${si}`} rows={2} aria-invalid={noteMissing} value={notes[si] ?? ""} onChange={(e) => setF({ sectionNotes: FORM_SECTIONS.map((_, k) => (k === si ? e.target.value : notes[k] ?? "")) })} placeholder="نقاط قوت و ضعف متقاضی در این بخش را کوتاه بنویسید." />
-              {noteMissing && <p className="mt-1 text-[12.5px] text-destructive-text">توضیح این بخش را بنویسید.</p>}
+              <Textarea id={`sec-note-${si}`} rows={2} value={notes[si] ?? ""} onChange={(e) => setF({ sectionNotes: FORM_SECTIONS.map((_, k) => (k === si ? e.target.value : notes[k] ?? "")) })} placeholder="نقاط قوت و ضعف متقاضی در این بخش را کوتاه بنویسید." />
             </div>
           </Card>
         );
@@ -637,21 +627,21 @@ function DecisionList({
 function PreviousStages({ c, stage }: { c: Candidate; stage: Stage }) {
   const idx = c.stages.findIndex((s) => s.id === stage.id);
   const prev = c.stages.slice(0, idx).filter((s) => !s.cancelled);
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [opened, setOpened] = useState<Record<string, boolean>>({});
   if (!prev.length) return null;
   return (
     <Card>
-      <CardHeader title="نتیجه مراحل قبل" description="پیش از ثبت نظر خود، پاسخ کامل ارزیاب‌های قبلی را مرور کنید." icon={<Icon icon={DocumentText} size={18} />} />
+      <CardHeader title="نتیجه مراحل قبل" description="پیش از ثبت نظر خود، نتیجه ارزیاب‌های قبلی را مرور کنید. برای پاسخ کامل روی هر مرحله بزنید." icon={<Icon icon={DocumentText} size={18} />} />
       <ul className="divide-y divide-border border-t border-border">
         {prev.map((s) => {
           const subs = s.submissions.filter((x) => x.submittedAt);
-          const isOpen = !closed[s.id];
+          const isOpen = !!opened[s.id];
           return (
             <li key={s.id}>
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => setClosed((m) => ({ ...m, [s.id]: isOpen }))}
+                onClick={() => setOpened((m) => ({ ...m, [s.id]: !isOpen }))}
                 className="flex w-full items-center gap-3 px-5 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none"
               >
                 <StageChip type={s.type} className="shrink-0" />
